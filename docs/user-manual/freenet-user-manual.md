@@ -7,9 +7,9 @@
 <p class="cover-subtitle">Everything you need to install, use, check, fix, and grow with your Freenet node.</p>
 
 <table class="cover-meta">
-<tr><td>Manual revision</td><td><strong>1.29</strong></td></tr>
-<tr><td>Written against Freenet</td><td><strong>v0.2.168</strong></td></tr>
-<tr><td>Date</td><td><strong>2026-11-29</strong></td></tr>
+<tr><td>Manual revision</td><td><strong>1.30</strong></td></tr>
+<tr><td>Written against Freenet</td><td><strong>v0.2.169</strong></td></tr>
+<tr><td>Date</td><td><strong>2026-11-30</strong></td></tr>
 <tr><td>Source</td><td><code>docs/user-manual/</code> in freenet-core</td></tr>
 </table>
 </div>
@@ -340,7 +340,7 @@ first, so setting `home` is still worth doing.
 
 Full details are in `docs/nix.md` in the source repository.
 
-## 3. First Run and the Dashboard
+## 3. First Run and the Dashboard <span class="badge badge-upd">UPDATED</span>
 
 If you installed with the service (the default), the node is already running.
 Open the **dashboard**:
@@ -386,6 +386,10 @@ permissions are and when you will be asked for one. (That page had no way back
 to the dashboard when it shipped; v0.2.139 adds the link.)
 
 **A live bandwidth chart (since v0.2.145).** The **Data Transfer** card now has a section called *"Transfer rate, last minute"*. It charts your node's upload and download rates over the last 60 seconds, measured once a second, and shows the latest figures above the chart (*"Latest: Upload … Download …"*). This lets you see what your node is doing right now, where before you only had lifetime totals. Use it to check whether a slow app or a busy connection is Freenet's doing. On a desktop-width screen, hover over the chart to read any single second. Just after the node starts, the section reads *"Measuring transfer rates…"* until it has two readings. If the newest reading is more than 3 seconds old, the figures carry *"as of N s ago"* so you don't mistake a stalled reading for the current rate. The chart counts Freenet traffic only, as encrypted UDP datagrams without UDP or IP headers, so it will read a little lower than your router or OS counters. The rates use decimal units (1 KB/s = 1,000 bytes per second), while the card's lifetime totals above them use binary units. The measurement stays on your machine: it sends nothing to the project's telemetry, and there is nothing to configure.
+
+**Set an upload limit from the dashboard (since v0.2.169).** On a node running on your own machine, the **Data Transfer** card has an upload limit control. Pick **Unlimited** (no cap), **Home** (1 MB/s), **Shared / Slow** (500 KB/s) or **Mobile / Metered** (250 KB/s), or click **Custom…** to enter your own speed. The new limit takes effect at once, without a restart. It works the same as `total-bandwidth-limit` described under "Capping your node's upload". The dashboard also saves it to your `config.toml` as `total_bandwidth_limit`, so it still applies after a restart. Choosing Unlimited removes the key, including a hand-written `total-bandwidth-limit` line. If you pass `--total-bandwidth-limit` on the command line, that flag may override the saved value at the next start. If your limit is below what the node needs for its connection limit, the card warns: "Below recommended … for this node's connection limit; transfers may be slow." The control does not appear on hosted nodes. Only the dashboard itself, opened from the same machine, can change the limit: requests from another machine, another website or another local port are refused.
+
+**Daily and monthly totals (since v0.2.169).** The same card now shows **Today** and **This month**, each as "… up / … down". The day and month follow your computer's local clock. The figures are saved in `transfer_totals.json` in the node's data directory and survive restarts. The file keeps the last 62 days. If it is damaged, the node logs "Failed to parse transfer_totals.json; starting fresh" and counts from zero. These totals stay on your machine and are not sent anywhere.
 
 **Download totals now include QUIC (since v0.2.162).** Before v0.2.162, data your node received over QUIC was not added to the **Data Transfer** card's lifetime Download total or to each peer's received bytes. Data it sent over QUIC was counted in Upload. A default node has sent data over QUIC since v0.2.158 (§6.2), so Download could read well under half of Upload when real traffic was much more even. Now QUIC data is counted on both sides. Expect the Download total to grow faster after you upgrade. Received QUIC traffic is counted as the data it carries, not the whole packet, so it reads a few percent low (about 4% on a large transfer). There is nothing to configure.
 
@@ -597,6 +601,8 @@ These requests are accepted only from the same machine. Changing `--ws-api-addre
 
 **Fewer failed saves when part of the path drops out (since v0.2.168).** A PUT (publishing or saving contract data) passes from peer to peer, and peers along the way may keep a copy. Before v0.2.168, suppose a peer had stored the copy and then could not reach the next peer: the send failed, that peer disconnected, or no reply came before the operation timeout. The PUT was then usually reported as failed, often only after the full timeout, even though the data was already stored on the network. Since v0.2.168 a peer that stored the copy reports the PUT as successful in that case, and also when the next peer answers "peer overloaded". A real rejection from further along, such as an invalid state, is still normally passed back to the app as an error. A peer that did not store a copy still passes the failure back. Nothing to configure.
 
+**Uploads that depend on other contracts (since v0.2.169).** Some contracts can only be checked against the state of another, "related" contract. Since v0.2.169, when an app on your node uploads such a contract, your node looks up the related contract in its own store. If it is not there, your node fetches it from the network itself. It no longer trusts a copy supplied with the request. Fetches started by your own apps get reserved capacity. Fetches caused by other peers, or with no known source, are capped, so peers cannot make your node fetch without limit. If another peer relays such an upload through your node and the related contract is missing, your node passes the upload on without storing a copy. There is nothing to configure. At info level you may sometimes see "related-fetch decision count" log lines. They are routine and are logged only when a count reaches a power of two.
+
 **Contracts and delegates cannot reach each other's records (since v0.2.161).** When a contract or delegate calls into your node, the node now works out which one is calling from the call itself. It no longer trusts an id the contract or delegate passes in. Before this, a buggy or malicious contract could pass another running instance's id and read or change that instance's memory or input/output records. Contracts and delegates that behave correctly see no difference. Nothing to configure.
 
 **If you run a node for other people with `--hosted-mode`** (env `FREENET_HOSTED_MODE`, config `hosted-mode`, off by default), since v0.2.150:
@@ -775,7 +781,9 @@ Every option can be given as a CLI flag or an environment variable:
 
 **Telemetry uploads are compressed (since v0.2.168).** With `telemetry-enabled` on, the node now gzip-compresses each batch it sends to the telemetry endpoint and sends it with the header `Content-Encoding: gzip`, so uploads use much less bandwidth. The node also no longer sends two kinds of event the project's collector was already throwing away: `ignored` and `transfer_started`. These are now dropped on the node before they are queued, so they no longer count against the node's telemetry rate limit and cannot crowd out events that matter. The dashboard shows the same data as before, and there is nothing to configure. If you set `telemetry-endpoint` to a receiver of your own, it must accept gzip-encoded OTLP/HTTP JSON. The standard OpenTelemetry Collector does. This change does not affect your own OpenTelemetry export (`otel-telemetry-enabled`).
 
-**Capping your node's upload (since v0.2.148).** If you set `total-bandwidth-limit` (in bytes per second, in `config.toml` or as `--total-bandwidth-limit`), it is now a true limit on everything your node sends: app data, handshakes, acknowledgements, keepalives and resends, across all connections together. Before v0.2.148 it only set the speed for each connection, so the node as a whole could send more than you asked for, especially with many peers or a high `min-bandwidth-per-connection`. Now `min-bandwidth-per-connection` is a floor inside the total. It never takes you over the limit, and if you set it higher than the total it is lowered to match. The limit holds on average, so short bursts can go over it. The **Data Transfer** chart's upload rate should settle at or below your limit. A value of 0 means no limit, the same as leaving it unset (since v0.2.156): there is no node-wide cap and no per-connection share, and `bandwidth-limit` applies if you set it. The log says `total-bandwidth-limit is 0, which is no limit: no node-wide egress cap and no per-connection share is applied, and bandwidth-limit applies if set`. Before v0.2.156, a total of 0 still held each UDP connection to about 1 MB/s and made the node ignore `bandwidth-limit`. When the limit is on, the log says so at startup (`Node-wide egress cap active ...`). It also warns you if the limit is too low for the number of connections your node allows.
+**Telemetry names your node by its public address once known (since v0.2.169).** With `telemetry-enabled` on (the default during alpha), the telemetry events your node sends to the project dashboard are labelled with your node's peer id: its public key plus an address. Before v0.2.169, some recurring events built that label once at startup: the per-minute message-mix rollups, the RTT and reference-ping reports, and the join-version report. On an ordinary (non-gateway) node the label then held the listening address, usually `0.0.0.0:<port>`, for the whole run. Since v0.2.169 these events read the label each time they are sent. They use the external address your node has learned, as its other telemetry events already did, and if that address changes the label follows. Events sent before the node learns its address still show the listening address. This includes the one-time startup events `auto_update_state` and `quic_breaker_start`. Contract content is never included. There is nothing to configure. To send none of this, set `telemetry-enabled = false`.
+
+**Capping your node's upload (since v0.2.148).** If you set `total-bandwidth-limit` (in bytes per second, in `config.toml` or as `--total-bandwidth-limit`), it is now a true limit on everything your node sends: app data, handshakes, acknowledgements, keepalives and resends, across all connections together. Before v0.2.148 it only set the speed for each connection, so the node as a whole could send more than you asked for, especially with many peers or a high `min-bandwidth-per-connection`. Now `min-bandwidth-per-connection` is a floor inside the total. It never takes you over the limit, and if you set it higher than the total it is lowered to match. The limit holds on average, so short bursts can go over it. The **Data Transfer** chart's upload rate should settle at or below your limit. A value of 0 means no limit, the same as leaving it unset (since v0.2.156): there is no node-wide cap and no per-connection share, and `bandwidth-limit` applies if you set it. The log says `total-bandwidth-limit is 0, which is no limit: no node-wide egress cap and no per-connection share is applied, and bandwidth-limit applies if set`. Before v0.2.156, a total of 0 still held each UDP connection to about 1 MB/s and made the node ignore `bandwidth-limit`. When the limit is on, the log says so at startup (`Node-wide egress cap active ...`). It also warns you if the limit is too low for the number of connections your node allows. Since v0.2.169 you can also set this limit from the dashboard (§3).
 
 **Legacy UDP tuning settings are being retired (warning since v0.2.163).** Five settings only tune the older UDP transport: `min-bandwidth-per-connection`, `streaming-threshold`, `ledbat-min-ssthresh`, `congestion-control` and `bbr-startup-rate`. If your `config.toml` or command line changes any of them from its default, your node logs one warning at startup that lists them: "These settings tune the legacy UDP transport, which a future release removes. After that release they are accepted and ignored, so you can delete them from your config." `min-bandwidth-per-connection` and `bbr-startup-rate` have no default, so giving either one any value triggers the warning. The other three trigger it only when their value differs from the default: `streaming-threshold` 65536 bytes, `ledbat-min-ssthresh` 102400 bytes (100 KB), and `congestion-control` `fixedrate` (in any capitalisation). For now these settings still work exactly as before, and a node that leaves them at their defaults sees no warning. Once the legacy UDP transport is removed, these keys and flags will still be accepted, so your config file and service unit keep working, but they will have no effect. You can delete them at any time. Where this manual suggests raising `min-bandwidth-per-connection`, bear in mind that this setting is going away.
 
@@ -803,9 +811,13 @@ If you leave `total-bandwidth-limit` unset (the default) or set it to 0, none of
 
 **Fewer lost messages on direct QUIC connections (since v0.2.165).** On a connection that started directly over QUIC, a message sometimes has to wait for the other peer to allow another stream. Before v0.2.165, if that wait passed its deadline (1 s for a small message, 2 s for a large message or a stream), the node dropped the message, because such a connection has no UDP fallback. Since v0.2.165 the node tries the same connection up to two more times and drops the message only after about 3 s (small message) or 6 s (large message or stream). Nothing reached the other peer on a failed attempt, so a retry cannot deliver a message twice. There is nothing to configure. With telemetry on, `not_opened_retried` and `not_opened_retry_sent` count the retries and the messages they saved. `native_short_queue_full` counts messages refused because the connection's send queue was already full.
 
+**Peer traffic is compressed (since v0.2.169).** Your node now uses zstd to compress larger messages and QUIC streams it sends to other peers. It does this only when the peer at the other end reports v0.2.169 or later. Traffic to older peers, or to peers whose version is unknown, is sent uncompressed as before, so mixed-version networks keep working. Only messages of 1,200 bytes or more are tried. The compressed form is used only if it is at least 64 bytes smaller and at least 5% smaller than the original. Data that does not shrink, such as media that is already compressed, goes out unchanged. Bandwidth use should drop as more of your peers upgrade. There is nothing to configure and no switch to turn it off. The receiving node limits how far compressed data can expand and how much compressed data it holds per stream, so a peer cannot exhaust your memory with a small "zip bomb" message. Such a stream is dropped. If the log shows the warning "QUIC path: failed to initialize zstd stream decoder", that one QUIC stream was dropped. The connection itself carries on.
+
 To keep your data on UDP, set `quic-data-percent = 0` (or `transport-quic = "shadow"`); either also keeps your full connection limit. To turn QUIC off entirely, set `transport-quic = "off"`; since v0.2.157 that is deprecated and logs `transport-quic = "off" is deprecated: QUIC is to replace the UDP transport, and a later release will not offer a way to turn it off`, so plan for it to go away. An unknown or misspelled value is treated as `off` and logs "Unknown transport-quic value; QUIC stays off" (no deprecation warning). If the endpoint cannot be created, the node logs a warning and runs with QUIC off. With telemetry on, the node also reports its QUIC endpoint state (`up`, `off_config`, `off_platform`, `off_breaker`, `off_bind`, `off_abort`, `died` or `unknown`) to the same central endpoint, with no peer address. `quic-max-paths` (`--quic-max-paths`, `FREENET_QUIC_MAX_PATHS`, enforced since v0.2.156) caps how many QUIC paths the node holds at once, counting paths being offered or dialed. It defaults to `max-number-of-connections`, a larger value is lowered to that, `0` turns QUIC upgrades off, and a value that is not a whole number is ignored with a warning.
 
-**QUIC memory counts toward the connection limit (since v0.2.157).** When your node can send data over QUIC (`prefer` with a data share above 0, from `quic-data-percent` or the release's ramp, and `quic-max-paths` not 0), QUIC's memory is counted in the node's total and it lowers its connection limit so that QUIC uses at most an eighth of the machine's memory: roughly 48 connections at 1 GiB of RAM, 80 at 2 GiB, 161 at 4 GiB and 323 at 8 GiB, so the default `max-number-of-connections` of 200 is lowered on machines with less than about 5 GiB. It is never lowered below `min-number-of-connections`, `quic-max-paths` follows the lowered limit, and `config.toml` is not changed. The node logs this once at startup: at INFO ("Connection limit lowered from ... (the default value) to N for QUIC memory on this host") for the default, or as a warning ("max-number-of-connections X is more than QUIC's memory fits on this host (M MiB); running with N") for a value you set. Only a node with `quic-data-percent = 0`, `transport-quic = "shadow"` or `quic-max-paths = 0` keeps its full limit. The "Connection limit lowered" line appears only when you left `max-number-of-connections` at its default.
+**QUIC memory counts toward the connection limit (since v0.2.157).** When your node can send data over QUIC (`prefer` with a data share above 0, from `quic-data-percent` or the release's ramp, and `quic-max-paths` not 0), QUIC's memory is counted in the node's total and it lowers its connection limit so that QUIC uses at most an eighth of the machine's memory: roughly 48 connections at 1 GiB of RAM, 80 at 2 GiB, 161 at 4 GiB and 323 at 8 GiB, so the default `max-number-of-connections` (64 on peers since v0.2.169, 200 on gateways) is lowered on peers with less than roughly 1.3 GiB of memory and on gateways with less than about 5 GiB. It is never lowered below `min-number-of-connections`, `quic-max-paths` follows the lowered limit, and `config.toml` is not changed. The node logs this once at startup: at INFO ("Connection limit lowered from ... (the default value) to N for QUIC memory on this host") for the default, or as a warning ("max-number-of-connections X is more than QUIC's memory fits on this host (M MiB); running with N") for a value you set. Only a node with `quic-data-percent = 0`, `transport-quic = "shadow"` or `quic-max-paths = 0` keeps its full limit. The "Connection limit lowered" line appears only when you left `max-number-of-connections` at its default.
+
+**Peers default to 64 connections (since v0.2.169).** From v0.2.169, an ordinary (non-gateway) peer holds at most 64 connections by default (`max-number-of-connections`, `--max-number-of-connections`). Gateways keep the default of 200. Before v0.2.169 every node defaulted to 200, and that value was written into `config.toml`. On upgrade, a peer whose `config.toml` says `max-number-of-connections = 200` runs with 64 instead, even if you typed 200 yourself. It logs this at INFO as "Migrating persisted legacy max-number-of-connections default to small-world cap". To keep 200 on a peer, pass `--max-number-of-connections 200` on the command line or set it in the environment, or write a different value in `config.toml`. Any value other than 200 in `config.toml` is kept. The migration is also skipped when `min-number-of-connections` is above 64. A gateway keeps any value written in its `config.toml`, and uses 200 when the key is absent, except that a peer newly switched to gateway mode whose `config.toml` holds the peer default 64 uses 200. Because `quic-max-paths` defaults to the connection limit, it is 64 on peers too. The QUIC memory cap above can lower the running limit further. Also since v0.2.169, the node merges bursts of updates to the same contracts into one broadcast over a 100 ms window, so neighbours get fewer redundant update messages. There is nothing to configure.
 
 **QUIC crash breaker (rule by role since v0.2.160).** Every node that runs QUIC has a crash breaker. It keeps a marker, `quic-crash-breaker.json`, in the node's data directory. The rule depends on the node's role.
 
@@ -972,7 +984,7 @@ This is the same information a diagnostic report captures (§10).
 > **Make it a habit:** steps 1–3 alone (version, service status, dashboard)
 > catch the vast majority of problems and take under 30 seconds.
 
-## 8. Reading the Signals <span class="badge badge-upd">UPDATED</span>
+## 8. Reading the Signals
 
 Four numbers the node uses to talk to its supervisor are worth knowing, because
 you will see them in logs and `systemctl` output:
@@ -1052,7 +1064,7 @@ your config and recent logs.
 
 ## 11. Troubleshooting by Symptom
 
-### 11.1 The node won't start, or keeps stopping <span class="badge badge-upd">UPDATED</span>
+### 11.1 The node won't start, or keeps stopping
 
 1. `freenet service logs --err` — read the last few lines; the node states its
    reason for exiting.
@@ -1067,7 +1079,7 @@ your config and recent logs.
 
 **macOS command-line service: fast restart loops back off and stop (since v0.2.168).** This applies if you installed with `freenet service install` on macOS. Before, if the node exited with 42 in under 60 seconds and `freenet update` found nothing to install, the launchd wrapper restarted it every 2 seconds forever. Now the wrapper waits 10 seconds, then doubles the wait each time up to 5 minutes. It counts each one as a failure and logs "Rapid exit 42 (Ns < 60s) with nothing to update (exit N, attempt N); backing off N seconds...". A fatal start-up failure in the first 60 seconds now exits with 45. The wrapper then runs `freenet update`. If that rolls back a bad update or installs a newer version, you see "Post-crash update/rollback applied (exit 45); restarting..." and the node restarts at once. If nothing changed, the wrapper logs "Exited with code 45, restarting after backoff...", counts a failure and waits as above. After 50 failures in a row the wrapper gives up. A run that lasts 5 minutes or more clears both the failure count and the wait. An exit 42 after a run of 60 seconds or more is still a normal restart. The wrapper is rewritten automatically when the node updates, so there is nothing to configure. To read these messages, run `log show --predicate 'process == "logger"' --info`. The macOS menu-bar app and the Windows tray app are not affected.
 
-### 11.2 Port already in use / exit code 43 / dashboard unreachable <span class="badge badge-upd">UPDATED</span>
+### 11.2 Port already in use / exit code 43 / dashboard unreachable
 
 > **Restarting immediately after a stop is more reliable in v0.2.136.** The
 > check for "is another node already running?" used to be fooled by the socket
@@ -1099,7 +1111,7 @@ your config and recent logs.
   port (default 7509) wasn't customized, and that you're browsing from the same
   machine — the API binds to localhost.
 
-### 11.3 Node seems stuck on an old version <span class="badge badge-upd">UPDATED</span>
+### 11.3 Node seems stuck on an old version
 
 Symptoms: `freenet update --check` says a newer version exists for days; or
 `freenet --version` (binary) disagrees with the running service.
@@ -1123,7 +1135,7 @@ hand-run with `freenet network`) do not auto-update at all — see §14.3. And
 
 **Update refused with "Refusing to install" (since v0.2.168).** Since v0.2.168, `freenet update` and auto-update check a release more strictly before installing it. The release information GitHub returns must be for exactly the version requested. The new version must be newer than the one you run. The downloaded `freenet` binary must report that same version when it is run. The archive may not contain links, and the binary must be a regular file. If any check fails, nothing is installed and the log shows one of: `Release tag mismatch: requested vX, API returned vY. Refusing to install.`, `Refusing non-upgrade install: target version X is not newer than current version Y.`, `Downloaded binary version mismatch: expected X, got Y. Refusing to install.`, or a line starting `Security error:`. Your node keeps running its current version. Some of these failures count toward the same install-failure limit as a bad checksum or signature: the version checks and the check on the extracted binary. Repeated ones stop further install attempts for a while. Other failures, such as a tag mismatch or an archive that contains links, are treated as temporary and retried after the normal cooldown. On a normal network you will never see them. If you do, a proxy, mirror or something else between you and GitHub may be serving the wrong files. Capture a report (§10) and ask for help (§12). `freenet update --force` skips only the "not newer" check, for a deliberate reinstall. It does not skip the other checks. There is nothing to configure.
 
-### 11.4 No peers / can't join the network
+### 11.4 No peers / can't join the network <span class="badge badge-upd">UPDATED</span>
 
 0. **Check your version first** (v0.2.133): the transport handshake enforces a
    minimum compatible version, so a node that is too far out of date is
@@ -1146,6 +1158,8 @@ hand-run with `freenet network`) do not auto-update at all — see §14.3. And
 8. Still stuck → diagnostic report + ask in Matrix (§12).
 
 **A peer on the same LAN as a gateway (since v0.2.167).** If your node sits behind the same router as a gateway, that gateway sees your LAN address (such as `192.168.1.20`), while every other gateway sees your public address. Before v0.2.167, the node took whichever address it heard last, so its own address could keep changing. If its ring location had been set from an observed address, the location changed with it. Now, once the node knows a public address, it ignores private or loopback ones and logs (at INFO) `connect driver: ignoring private ObservedAddress, a public own_addr is known`. That message is normal and needs no action. Accepted observations log `connect driver: updated own_addr from ObservedAddress`. Networks that are entirely on a LAN or loopback still use those addresses. A location you set in the config is never changed by observed addresses. Carrier-grade NAT addresses (100.64.0.0/10) count as public, so they are not filtered this way. If you move a node from a public network to one that is only a LAN, restart it so it can pick up the LAN address.
+
+**Bogus address reports from peers (since v0.2.169).** When your node connects, peers tell it which address they see it on. Since v0.2.169, the node ignores a report that cannot be its own address and logs a WARN. A report with port 0, an unspecified address (0.0.0.0 or ::), a multicast address or the IPv4 broadcast address logs `ignoring invalid ObservedAddress (port 0, unspecified, multicast, or broadcast)`. A report that matches a peer you are already connected to or connecting to, an open transport, or a gateway in your configuration logs `ignoring ObservedAddress matching a remote peer, pending reservation, transient connection, open transport, or configured gateway`. Before v0.2.169, the node could take one of these as its own address, which confused its later connections. If such an address slips through anyway, the node now refuses that connection and logs `Refusing to add ring connection matching own_addr`. An occasional one of these lines is harmless and needs no action. If they repeat steadily and the node also has trouble keeping peers, report it with your logs. A gateway entry in your configuration whose key is this node's own key is not treated as a remote gateway, so a gateway node can still learn its own address.
 
 ### 11.5 "No file descriptors available" or resource errors
 
@@ -1181,7 +1195,9 @@ charged against the disk budget yet, so a budget alone does not bound them.
 
 **Rejected uploads no longer leave disk behind (since v0.2.168).** When your node turns down a contract it was not already hosting (it fails validation, its state is invalid, it would go over the disk budget, or writing or upserting its state fails), the node now removes what it had stored for that contract. That means the contract's WASM code file, any partly written state, the size already charged to the disk budget, and any initialization left unfinished. Before v0.2.168, some of these failures could leave the code file in the contracts directory and keep its size in the "Disk used" figure. On a node that saw many bad uploads, "Disk used" could creep up for no visible reason. Code that another contract you already host also uses is kept, and a contract you already host is never removed because a storage read was inconclusive. If an unfinished initialization is failed, the node logs a WARN naming the contract and how many queued operations were dropped. If the cleanup itself fails, it logs a WARN naming the contract. Nothing needs configuring. Updating stops the leak, and space already leaked before the update is not reclaimed by this fix.
 
-### 11.7 An app loads, but parts of it are missing <span class="badge badge-upd">UPDATED</span>
+**Unused contracts are dropped after a day (since v0.2.169).** Your node no longer keeps every contract it has passed on or cached until its disk budget fills. Once a minute it checks for contracts that nobody subscribes to, on your node or through it, and that nothing has read, written or subscribed to for 24 hours. Opening one in an app on your machine also counts as use. Such a contract is deleted only if at least 2 connected peers that sit closer to it on the ring say they hold it, and they must keep saying so for 6 minutes in a row. The holders closest to the contract keep it, so it stays available on the network, and your node can fetch it again if an app later asks for it. Nothing is dropped this way in the first 15 minutes after the node starts, and at most 64 contracts are dropped per minute. Your node saves when a contract was last used, so a restart does not reset the 24-hour clock. On a node that mostly relays, expect the hosted-contract count and "Disk used" to fall slowly after upgrading. That is normal. There is nothing to configure. The budget-based eviction above still applies as before.
+
+### 11.7 An app loads, but parts of it are missing
 
 Since v0.2.137 an app asset your node cannot serve comes back as a plain **404**
 instead of a 500 carrying an operating-system error message in the page. That is
@@ -1520,7 +1536,7 @@ contract state, caches, the binary — is replaceable; the secrets are not.
 
 Full operator documentation: `docs/secrets-at-rest.md` in the source repository.
 
-## 17. Storage and Resource Tuning <span class="badge badge-upd">UPDATED</span>
+## 17. Storage and Resource Tuning
 
 Your node hosts a share of the network's contract state. Three dials bound it:
 
@@ -1920,7 +1936,7 @@ Binary (installer default): `~/.local/bin/freenet` on Linux/macOS. The macOS
 app symlinks the CLI tools into `/usr/local/bin`. Docker keeps everything on
 the `/data` volume (binary at `/data/bin/freenet`).
 
-## Appendix C — Exit Codes <span class="badge badge-upd">UPDATED</span>
+## Appendix C — Exit Codes
 
 | Code | Meaning | Action |
 |---|---|---|
@@ -1952,6 +1968,7 @@ the *current* revision are additionally badged inline throughout the text.
 
 | Manual rev | Date | Freenet version | What changed |
 |---|---|---|---|
+| **1.30** | 2026-11-30 | 0.2.169 | Upload limit settable live from the dashboard, with daily and monthly totals; non-gateway peers default to 64 connections (a persisted 200 is lowered); zstd compression between v0.2.169+ peers; idle contracts evicted sooner while the closest co-hosts keep them; bogus observed addresses ignored; related-contract PUTs resolve state locally. |
 | **1.29** | 2026-11-29 | 0.2.168 | The 6 h stop on direct QUIC connects is removed; opt-in compile isolation for contract code; PUT retries a dead first hop and relays report success when they stored the contract; failed PUTs no longer leak disk charges; the macOS service wrapper backs off crash and exit-42 loops; Linux system installs get correct ownership; the updater binds version and tag; app archive permissions normalized; gzip telemetry. |
 | **1.28** | 2026-11-27 | 0.2.167 | All QUIC-capable peer pairs and gateway joins now start on QUIC, and prefer gateways accept direct QUIC joins from unknown nodes; GETs served at HTL 0; helper OOM kills no longer restart the node; a public address is kept behind a LAN gateway; slow host calls no longer count against the WASM budget; failed secret reads and repeated GET NotFound are logged. |
 | **1.27** | 2026-11-25 | 0.2.165–0.2.166 | A node that cannot join checks for an update without waiting for its next scheduled check; the dashboard no longer says "update required" when an older peer refuses you, and ignores malformed gateway versions; Docker `latest` never moves backwards; unrequested GET replies are no longer hosted; direct-QUIC sends retry instead of dropping. |
@@ -1983,8 +2000,19 @@ the *current* revision are additionally badged inline throughout the text.
 | **1.1** | 2026-09-05 | 0.2.133 | First living revision: Docker install, macOS app, version-floor warning, bounded logs, memory-aware budgets, dashboard growth, `fdev verify-merge`, backup guidance. Full delta ledger below. |
 | **1.0** | 2026-08-25 | 0.2.123 | Initial full manual: concepts, install, operations, ten-step self-check, troubleshooting, auto-update & rollback, secrets, tuning, developer intro, appendices. |
 
-**Revision 1.29 delta ledger** (every badge in *this* edition traces to a row
+**Revision 1.30 delta ledger** (every badge in *this* edition traces to a row
 here; "driver" names the upstream release or marks the change as editorial):
+
+| Section | Badge | Change | Driver |
+|---|---|---|---|
+| §3 Dashboard | UPDATED | Live upload-limit control (presets and Custom), saved to config.toml; Today / This month transfer totals | v0.2.169 |
+| §4.1 Background permission (PUT notes) | UPDATED | Related-contract state for a PUT comes from the node's own store or its own fetch | v0.2.169 |
+| §6.2 Options | UPDATED | Peers default to 64 connections (persisted 200 migrated); zstd wire compression between v0.2.169+ peers; telemetry events carry the node's peer id | v0.2.169 |
+| §11.4 No peers | UPDATED | Bogus or spoofed observed addresses are ignored with a WARN | v0.2.169 |
+| §11.6 Disk usage growing | UPDATED | Idle contracts are evicted proactively once the closest co-hosts confirm they hold them | v0.2.169 |
+
+**Revision 1.29 delta ledger** (historical — these badges are no longer shown
+inline; kept so each edition's changes stay on the record):
 
 | Section | Badge | Change | Driver |
 |---|---|---|---|
@@ -2295,33 +2323,34 @@ inline; kept so each edition's changes stay on the record):
 <div class="growth-row"><span class="growth-label">rev 1.0</span><span class="growth-bar" style="width:37%">18 sections + 5 appendices</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.1</span><span class="growth-bar" style="width:39%">18 sections (+1 subsection) + 5 appendices · 10 updated</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.2</span><span class="growth-bar" style="width:41%">19 sections (+4 subsections) + 5 appendices · 7 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.3</span><span class="growth-bar" style="width:44%">19 sections + 5 appendices · 8 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.4</span><span class="growth-bar" style="width:46%">19 sections (+1 subsection) + 5 appendices · 7 updated, 1 new</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.3</span><span class="growth-bar" style="width:43%">19 sections + 5 appendices · 8 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.4</span><span class="growth-bar" style="width:45%">19 sections (+1 subsection) + 5 appendices · 7 updated, 1 new</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.5</span><span class="growth-bar" style="width:48%">19 sections (+2 subsections) + 5 appendices · 3 updated, 1 new</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.6</span><span class="growth-bar" style="width:50%">19 sections (+3 subsections) + 5 appendices · 3 updated, 1 new</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.7</span><span class="growth-bar" style="width:52%">19 sections (+3 subsections) + 5 appendices · 3 updated</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.8</span><span class="growth-bar" style="width:54%">19 sections (+4 subsections) + 5 appendices · 3 updated, 1 new</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.9</span><span class="growth-bar" style="width:57%">19 sections (+4 subsections) + 5 appendices · 3 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.10</span><span class="growth-bar" style="width:59%">19 sections (+4 subsections) + 5 appendices · 2 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.11</span><span class="growth-bar" style="width:61%">19 sections (+4 subsections) + 5 appendices · 3 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.12</span><span class="growth-bar" style="width:63%">19 sections (+4 subsections) + 5 appendices · 2 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.13</span><span class="growth-bar" style="width:65%">19 sections (+4 subsections) + 5 appendices · 4 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.14</span><span class="growth-bar" style="width:67%">19 sections (+5 subsections) + 5 appendices · 4 updated, 1 new</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.15</span><span class="growth-bar" style="width:70%">19 sections (+5 subsections) + 5 appendices · 2 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.16</span><span class="growth-bar" style="width:72%">19 sections (+5 subsections) + 5 appendices · 2 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.17</span><span class="growth-bar" style="width:74%">19 sections (+5 subsections) + 5 appendices · 5 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.18</span><span class="growth-bar" style="width:76%">19 sections (+5 subsections) + 5 appendices · 3 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.19</span><span class="growth-bar" style="width:78%">19 sections (+5 subsections) + 5 appendices · 4 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.20</span><span class="growth-bar" style="width:80%">19 sections (+6 subsections) + 5 appendices · 4 updated, 1 new</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.21</span><span class="growth-bar" style="width:83%">19 sections (+6 subsections) + 5 appendices · 2 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.22</span><span class="growth-bar" style="width:85%">19 sections (+6 subsections) + 5 appendices · 3 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.23</span><span class="growth-bar" style="width:87%">19 sections (+6 subsections) + 5 appendices · 4 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.24</span><span class="growth-bar" style="width:89%">19 sections (+6 subsections) + 5 appendices · 3 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.25</span><span class="growth-bar" style="width:91%">19 sections (+6 subsections) + 5 appendices · 2 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.26</span><span class="growth-bar" style="width:93%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.27</span><span class="growth-bar" style="width:96%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.28</span><span class="growth-bar" style="width:98%">19 sections (+6 subsections) + 5 appendices · 8 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.29</span><span class="growth-bar" style="width:100%">19 sections (+6 subsections) + 5 appendices · 10 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.9</span><span class="growth-bar" style="width:56%">19 sections (+4 subsections) + 5 appendices · 3 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.10</span><span class="growth-bar" style="width:58%">19 sections (+4 subsections) + 5 appendices · 2 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.11</span><span class="growth-bar" style="width:60%">19 sections (+4 subsections) + 5 appendices · 3 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.12</span><span class="growth-bar" style="width:62%">19 sections (+4 subsections) + 5 appendices · 2 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.13</span><span class="growth-bar" style="width:64%">19 sections (+4 subsections) + 5 appendices · 4 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.14</span><span class="growth-bar" style="width:66%">19 sections (+5 subsections) + 5 appendices · 4 updated, 1 new</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.15</span><span class="growth-bar" style="width:68%">19 sections (+5 subsections) + 5 appendices · 2 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.16</span><span class="growth-bar" style="width:71%">19 sections (+5 subsections) + 5 appendices · 2 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.17</span><span class="growth-bar" style="width:73%">19 sections (+5 subsections) + 5 appendices · 5 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.18</span><span class="growth-bar" style="width:75%">19 sections (+5 subsections) + 5 appendices · 3 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.19</span><span class="growth-bar" style="width:77%">19 sections (+5 subsections) + 5 appendices · 4 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.20</span><span class="growth-bar" style="width:79%">19 sections (+6 subsections) + 5 appendices · 4 updated, 1 new</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.21</span><span class="growth-bar" style="width:81%">19 sections (+6 subsections) + 5 appendices · 2 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.22</span><span class="growth-bar" style="width:83%">19 sections (+6 subsections) + 5 appendices · 3 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.23</span><span class="growth-bar" style="width:85%">19 sections (+6 subsections) + 5 appendices · 4 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.24</span><span class="growth-bar" style="width:87%">19 sections (+6 subsections) + 5 appendices · 3 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.25</span><span class="growth-bar" style="width:90%">19 sections (+6 subsections) + 5 appendices · 2 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.26</span><span class="growth-bar" style="width:92%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.27</span><span class="growth-bar" style="width:94%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.28</span><span class="growth-bar" style="width:96%">19 sections (+6 subsections) + 5 appendices · 8 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.29</span><span class="growth-bar" style="width:98%">19 sections (+6 subsections) + 5 appendices · 10 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.30</span><span class="growth-bar" style="width:100%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
 </div>
 
 *Reading the chart:* each future revision adds a row; the bar length is
@@ -2331,7 +2360,7 @@ listed in their rows to see exactly what to re-read.
 
 ---
 
-<p class="footer-note">Freenet User Manual rev 1.29 · covers Freenet v0.2.168 ·
+<p class="footer-note">Freenet User Manual rev 1.30 · covers Freenet v0.2.169 ·
 maintained in <code>docs/user-manual/</code> of
 <a href="https://github.com/freenet/freenet-core">freenet-core</a> ·
 online manual: <a href="https://freenet.org/resources/manual/">freenet.org/resources/manual</a></p>
