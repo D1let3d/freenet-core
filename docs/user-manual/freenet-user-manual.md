@@ -7,9 +7,9 @@
 <p class="cover-subtitle">Everything you need to install, use, check, fix, and grow with your Freenet node.</p>
 
 <table class="cover-meta">
-<tr><td>Manual revision</td><td><strong>1.30</strong></td></tr>
-<tr><td>Written against Freenet</td><td><strong>v0.2.169</strong></td></tr>
-<tr><td>Date</td><td><strong>2026-11-30</strong></td></tr>
+<tr><td>Manual revision</td><td><strong>1.31</strong></td></tr>
+<tr><td>Written against Freenet</td><td><strong>v0.2.170</strong></td></tr>
+<tr><td>Date</td><td><strong>2026-12-01</strong></td></tr>
 <tr><td>Source</td><td><code>docs/user-manual/</code> in freenet-core</td></tr>
 </table>
 </div>
@@ -177,7 +177,7 @@ You can customize it with environment variables before the command:
 > supervisor, a node detects the update, exits… and stays stopped on the old
 > version. Install the service unless you know you want manual control.
 
-### 2.3 Desktop apps: macOS and Windows
+### 2.3 Desktop apps: macOS and Windows <span class="badge badge-upd">UPDATED</span>
 
 **macOS** now has a first-class app: download the DMG from
 <https://freenet.org/>, drag Freenet to Applications, and launch it. The app
@@ -197,6 +197,8 @@ Start/Stop/Dashboard controls, with the same supervision as above. On first
 launch it opens the dashboard in your browser. Since v0.2.131, Windows release
 binaries are **Authenticode-signed**, so SmartScreen warnings about an unknown
 publisher no longer apply to current releases.
+
+**Upgrading by running a newer download on Windows (since v0.2.170).** If Freenet is installed and you run a newer `freenet.exe` from somewhere else, such as Downloads, Freenet now upgrades the installed copy in `%LOCALAPPDATA%\Freenet\bin`. Earlier versions ignored the download and started the old installed copy. It stops the service, keeps the old binary for crash-loop rollback, replaces the binary (up to three tries if antivirus holds the file), and starts the upgraded service. This happens only if the download is strictly newer. If replacing fails, you see "Warning: failed to upgrade installed Freenet binary (...), starting existing service" and the old version runs.
 
 ### 2.4 Installing from source (advanced)
 
@@ -402,6 +404,8 @@ because a cache is supposed to fill. The practical rule: if you learned to
 ignore red on the dashboard, unlearn it. Red now means something.
 
 **"Version mismatch" on the dashboard.** If a gateway refuses your node because the gateway runs a newer Freenet version, the dashboard shows your version, the version the gateway requires, and a command to install it: `cargo install --force freenet --version X.Y.Z`. Since v0.2.165, the command appears only when both your version and the gateway's are normal version numbers, such as `0.2.166` or `1.2.3-rc.1`, of at most 64 characters, and the gateway's version is newer than yours. If the gateway sends anything else, for example extra text after the version, the dashboard says "the gateway reported a version this node could not read. Update Freenet to the latest release." and shows no command. In that case, update the way you normally do: let auto-update run, or install the latest release. Do not type in a version or other text taken from a gateway's message. If the peer's version is older than yours, the dashboard says the peer "runs an incompatible version" and does not tell you to install anything. From v0.2.165 on, a node reports a connection failure with the cause "remote reported an unrecognised protocol version" when a peer sends an unreadable version. It also keeps only the first 64 characters of any other error text a peer sends.
+
+**Dashboard framing and slow apps (since v0.2.170).** Other websites can no longer show your dashboard inside a frame (`X-Frame-Options: DENY`, `frame-ancestors 'none'`). This stops a page from tricking you into clicking dashboard buttons. Opening `http://127.0.0.1:7509/` directly works as before. Each app connected to the local API can now have at most 1024 replies waiting. If an app stops reading and its queue fills, the node closes that one connection and logs a WARN such as "Dropping slow WebSocket client: response queue full" (or "... during subscription setup") or "Dropping slow HTTP client whose response queue is full". Other apps are not affected. The dropped app must reconnect.
 
 **No false "update required" from older peers (since v0.2.165).** Before v0.2.165, a peer still running an older release could refuse a connection from your up-to-date node. When that happened, the dashboard status card could say *"update required"* and offer a `cargo install` command for that *older* version, and the refusal could turn your node's health to trouble. Your node did not need updating, and running that command would have downgraded it. Since v0.2.165 the dashboard shows a version mismatch ("update required") only when the peer that refused you runs a newer version than yours. A refusal from an older peer appears as an ordinary connection failure, for example *"peer runs an outdated version 0.2.117 and refused this connection"* or *"peer runs an incompatible version 0.2.117 (this node runs 0.2.165)"*, and on its own it no longer turns health to trouble. Your node keeps connecting to other peers as before, and the refusal does not trigger an auto-update. There is nothing to configure. If you see "update required" on v0.2.165 or later, check the version it names. It should be newer than the one `freenet --version` prints. If it is, update your node as described in the manual's update instructions.
 
@@ -618,6 +622,8 @@ These requests are accepted only from the same machine. Changing `--ws-api-addre
 
 **Per-user operation limits on a hosted node.** In hosted mode, each connection that presents a user token (`userToken`) may send contract operations, delegate operations and node queries at a sustained 10 per second (`--per-user-op-rate-limit`, env `PER_USER_OP_RATE_LIMIT`, config `per-user-op-rate-limit`; `0` turns the limit off). Each user starts with a burst allowance of up to 500 operations, which refills at the sustained rate (`--per-user-op-burst`, env `PER_USER_OP_BURST`, config `per-user-op-burst`). Connections without a user token, and nodes not in hosted mode, are never limited. Before v0.2.163 the burst default was 100. That was too low: one River page load sends about 135 operations in its first second or so, so some were refused and the app could sit stalled for about 10 seconds. Since v0.2.163 a refusal names what it refused, for example "operation rate limit exceeded for contract <id>; retry shortly" or "operation rate limit exceeded for delegate <key>; retry shortly", so the app knows which request to retry. Requests with no single target, such as node queries, get "operation rate limit exceeded; retry shortly". At debug log level the node logs "Rejecting operation: per-user operation rate limit exceeded". If you set `per-user-op-burst` to a low value yourself, consider raising it so app start-up bursts are not refused.
 
+**Tracked-user and token caps (since v0.2.170).** A hosted node tracks separate allowances for at most 100,000 user tokens, for operations and for exports. Past that cap, with no idle users to drop, new users share one overflow allowance using the same rate and burst settings. The node warns once per run ("per-user op-rate map at cap ..." or "per-user export-rate map at cap ..."). Normal use never gets close, so this warning usually means someone is sending made-up tokens. The node also keeps at most 10,000 app sign-in tokens and drops the least recently used ("origin_contracts reached capacity; ..."). A long-idle app tab may then need a reload. A contract `validate_state` or `update_state` result more than 1 MiB over the maximum state size is refused with "exceeds limit".
+
 A node that does not use hosted mode behaves as before, apart from the local-only unregister rule.
 
 **Background runs can now call other delegates (since v0.2.164).** When a delegate with background permission runs with no tab open, for example on a scheduled wake-up or when a contract it follows changes, it can now send messages to other delegates on your node. Before v0.2.164 the node dropped those messages without telling anyone, so a background app that relied on a helper delegate, such as a shared identity or key manager, simply didn't work while you were away.
@@ -816,6 +822,8 @@ If you leave `total-bandwidth-limit` unset (the default) or set it to 0, none of
 To keep your data on UDP, set `quic-data-percent = 0` (or `transport-quic = "shadow"`); either also keeps your full connection limit. To turn QUIC off entirely, set `transport-quic = "off"`; since v0.2.157 that is deprecated and logs `transport-quic = "off" is deprecated: QUIC is to replace the UDP transport, and a later release will not offer a way to turn it off`, so plan for it to go away. An unknown or misspelled value is treated as `off` and logs "Unknown transport-quic value; QUIC stays off" (no deprecation warning). If the endpoint cannot be created, the node logs a warning and runs with QUIC off. With telemetry on, the node also reports its QUIC endpoint state (`up`, `off_config`, `off_platform`, `off_breaker`, `off_bind`, `off_abort`, `died` or `unknown`) to the same central endpoint, with no peer address. `quic-max-paths` (`--quic-max-paths`, `FREENET_QUIC_MAX_PATHS`, enforced since v0.2.156) caps how many QUIC paths the node holds at once, counting paths being offered or dialed. It defaults to `max-number-of-connections`, a larger value is lowered to that, `0` turns QUIC upgrades off, and a value that is not a whole number is ignored with a warning.
 
 **QUIC memory counts toward the connection limit (since v0.2.157).** When your node can send data over QUIC (`prefer` with a data share above 0, from `quic-data-percent` or the release's ramp, and `quic-max-paths` not 0), QUIC's memory is counted in the node's total and it lowers its connection limit so that QUIC uses at most an eighth of the machine's memory: roughly 48 connections at 1 GiB of RAM, 80 at 2 GiB, 161 at 4 GiB and 323 at 8 GiB, so the default `max-number-of-connections` (64 on peers since v0.2.169, 200 on gateways) is lowered on peers with less than roughly 1.3 GiB of memory and on gateways with less than about 5 GiB. It is never lowered below `min-number-of-connections`, `quic-max-paths` follows the lowered limit, and `config.toml` is not changed. The node logs this once at startup: at INFO ("Connection limit lowered from ... (the default value) to N for QUIC memory on this host") for the default, or as a warning ("max-number-of-connections X is more than QUIC's memory fits on this host (M MiB); running with N") for a value you set. Only a node with `quic-data-percent = 0`, `transport-quic = "shadow"` or `quic-max-paths = 0` keeps its full limit. The "Connection limit lowered" line appears only when you left `max-number-of-connections` at its default.
+
+**Contract code is not re-sent to peers that have it (since v0.2.170).** On GET and PUT your node now sends the code hash first. If the other peer already has that code, only the state is sent. Both peers must run v0.2.170 or later; otherwise the full code is sent as before. A stored copy that fails the hash or size check is ignored and the full code is transferred. The node then logs a WARN such as "Evicting corrupted contract code entry from in-memory code cache" or "Contract .wasm blob on disk exceeds MAX_MODULE_BYTES; refusing to load" or "Contract .wasm payload on disk exceeds MAX_MODULE_BYTES; refusing to serve". If these keep appearing, check the disk holding your data directory.
 
 **Peers default to 64 connections (since v0.2.169).** From v0.2.169, an ordinary (non-gateway) peer holds at most 64 connections by default (`max-number-of-connections`, `--max-number-of-connections`). Gateways keep the default of 200. Before v0.2.169 every node defaulted to 200, and that value was written into `config.toml`. On upgrade, a peer whose `config.toml` says `max-number-of-connections = 200` runs with 64 instead, even if you typed 200 yourself. It logs this at INFO as "Migrating persisted legacy max-number-of-connections default to small-world cap". To keep 200 on a peer, pass `--max-number-of-connections 200` on the command line or set it in the environment, or write a different value in `config.toml`. Any value other than 200 in `config.toml` is kept. The migration is also skipped when `min-number-of-connections` is above 64. A gateway keeps any value written in its `config.toml`, and uses 200 when the key is absent, except that a peer newly switched to gateway mode whose `config.toml` holds the peer default 64 uses 200. Because `quic-max-paths` defaults to the connection limit, it is 64 on peers too. The QUIC memory cap above can lower the running limit further. Also since v0.2.169, the node merges bursts of updates to the same contracts into one broadcast over a 100 ms window, so neighbours get fewer redundant update messages. There is nothing to configure.
 
@@ -1135,7 +1143,7 @@ hand-run with `freenet network`) do not auto-update at all — see §14.3. And
 
 **Update refused with "Refusing to install" (since v0.2.168).** Since v0.2.168, `freenet update` and auto-update check a release more strictly before installing it. The release information GitHub returns must be for exactly the version requested. The new version must be newer than the one you run. The downloaded `freenet` binary must report that same version when it is run. The archive may not contain links, and the binary must be a regular file. If any check fails, nothing is installed and the log shows one of: `Release tag mismatch: requested vX, API returned vY. Refusing to install.`, `Refusing non-upgrade install: target version X is not newer than current version Y.`, `Downloaded binary version mismatch: expected X, got Y. Refusing to install.`, or a line starting `Security error:`. Your node keeps running its current version. Some of these failures count toward the same install-failure limit as a bad checksum or signature: the version checks and the check on the extracted binary. Repeated ones stop further install attempts for a while. Other failures, such as a tag mismatch or an archive that contains links, are treated as temporary and retried after the normal cooldown. On a normal network you will never see them. If you do, a proxy, mirror or something else between you and GitHub may be serving the wrong files. Capture a report (§10) and ask for help (§12). `freenet update --force` skips only the "not newer" check, for a deliberate reinstall. It does not skip the other checks. There is nothing to configure.
 
-### 11.4 No peers / can't join the network <span class="badge badge-upd">UPDATED</span>
+### 11.4 No peers / can't join the network
 
 0. **Check your version first** (v0.2.133): the transport handshake enforces a
    minimum compatible version, so a node that is too far out of date is
@@ -1197,6 +1205,8 @@ charged against the disk budget yet, so a budget alone does not bound them.
 
 **Unused contracts are dropped after a day (since v0.2.169).** Your node no longer keeps every contract it has passed on or cached until its disk budget fills. Once a minute it checks for contracts that nobody subscribes to, on your node or through it, and that nothing has read, written or subscribed to for 24 hours. Opening one in an app on your machine also counts as use. Such a contract is deleted only if at least 2 connected peers that sit closer to it on the ring say they hold it, and they must keep saying so for 6 minutes in a row. The holders closest to the contract keep it, so it stays available on the network, and your node can fetch it again if an app later asks for it. Nothing is dropped this way in the first 15 minutes after the node starts, and at most 64 contracts are dropped per minute. Your node saves when a contract was last used, so a restart does not reset the 24-hour clock. On a node that mostly relays, expect the hosted-contract count and "Disk used" to fall slowly after upgrading. That is normal. There is nothing to configure. The budget-based eviction above still applies as before.
 
+**Damaged event log and failed app requests (since v0.2.170).** If the end of an event-log segment is corrupt or partly written, the node logs the WARN "corrupt or partial record detected at end of segment; truncating to last complete record" and carries on. If it cannot open a new segment, for example because the disk is full, it logs the ERROR "Failed rotating event log segment: ..." and keeps writing to the current file instead of crashing. Free up the disk if it is full. Separately, an app request that fails before its operation starts ("operation aborted before starting; retry request") is now released first, so a retry is handled as a new request instead of getting the same stale error.
+
 ### 11.7 An app loads, but parts of it are missing
 
 Since v0.2.137 an app asset your node cannot serve comes back as a plain **404**
@@ -1246,7 +1256,7 @@ Since v0.2.146 your node tells the browser never to store an app's pages (`Cache
 
 If an app still looks partly old after a reload, the cause is most likely its scripts, styles or images. This change does not cover those, so your browser may still use a copy it saved earlier. Apps that give each new build's files new names are not affected. If you see this, do a hard reload (Ctrl+Shift+R, or Cmd+Shift+R on macOS) or clear the site's cached data for your node's address. If the page itself is still old after a normal reload, your node may not have received the update yet. Wait a moment and reload again.
 
-### 11.9 Changes you make in an app don't reach other people
+### 11.9 Changes you make in an app don't reach other people <span class="badge badge-upd">UPDATED</span>
 
 When you change something in an app, such as posting a message, your node applies it and sends it on to peers that follow that app's contract. Before v0.2.157, a change the node decided not to send, or failed to send, showed up only in debug-level log lines that release builds leave out. Since v0.2.157 the node counts what happened to each change and, once a minute when there was any activity, logs an INFO line `update_propagation_summary`, then an `update_propagation_summary contract detail` line for each of the 8 busiest contracts and one `update_propagation_summary …and N other contract(s)` line for the rest:
 
@@ -1270,6 +1280,8 @@ A single minute with targets but no sends is not a fault: the node can hold a se
 
 **Your node checks that your own changes arrived (since v0.2.164).** Before v0.2.164, once your node handed a change on for sending, it assumed the peer had it. If the send was lost on the way, peers that host the same contract could stay behind for days with no error anywhere, and a restart did not help. Since v0.2.164, about 5 seconds after a change made by one of your apps, your node asks each peer it sent the change to (up to 32) whether it now has that state. A peer that is behind gets the missing part again. If it is still behind 5 seconds later, the node sends it the whole contract state. The node sends at most one such full copy at a time. It never sends full copies to the same peer for the same contract less than a minute apart. If a peer has not moved since its last full copy, it waits 10 minutes. A peer whose full copy failed is skipped for a while, up to a day after repeated failures. This adds a few small requests per change and sometimes one full-state transfer. There is nothing to configure. When there was any checking in the last minute, the node also logs an INFO line `update_propagation_summary verify`. In it, `verify_peer_converged` counts peers that had your change, `verify_peer_stale` counts peers that were behind, and `verify_forced_full_sent` / `verify_forced_delivered` count full copies sent and confirmed. `verify_peer_stale` going up now and then is normal. If `verify_peer_stale_confirm` keeps rising while `verify_forced_delivered` stays at 0, your changes are not getting through to some peers. Include a few of these lines when you ask for help (§12).
 
+**Fewer duplicate copies of each update (since v0.2.170).** Between peers that both run v0.2.170 or later, your node sends the full update only along a small tree of peers. The others get a short offer and fetch the state only if they still lack it. Older peers, or peers of unknown version, still get the full update at once. This cuts upload traffic on busy contracts; some peers may get a change slightly later. There is nothing to configure. When offers replaced full sends in the last minute, the node logs `update_propagation_summary plumtree` with `skip_lazy_offered` and `window_s`. A non-zero count is normal and does not mean updates were lost.
+
 **GET replies for the wrong contract are not hosted (since v0.2.165).** When your node fetches a contract from a peer, it now hosts the reply only if the reply names the contract it asked for. It treats the reply as evidence that the peer holds the contract only if your node accepted the state. Before v0.2.165, a reply whose state your node had rejected, or a reply for a different contract, could still count as proof that the peer held the contract. A reply for the wrong contract could also end up in your node's hosting storage. Now a mismatched reply is dropped, and the node logs a WARN line: "get: reply does not match the requested contract; not hosting it (logged at doubling counts)". To keep the log small, the line appears only on the 1st, 2nd, 4th, 8th, ... occurrence. Each line has a `seen` field, which is the total count since the node started, across all peers. An occasional line is harmless. If the count climbs quickly, some peer is sending bad replies, but the line does not say which one. There is nothing to configure.
 
 **A node holding a contract now serves it even when the request has no hops left (since v0.2.167).** Each GET request carries a hop limit. Before v0.2.167, a request that reached a node with no hops left was answered "not found", even if that node held the contract. Apps could then sometimes fail to load a contract that was on the network. Since v0.2.167 such a node sends its copy. That can be a copy it keeps for itself, or a copy it holds only because it still receives updates for it. A request with no hops left is still not passed on to another peer. Your log may show the INFO line "GET relay: HTL exhausted — serving local fallback"; this is normal. The WARN "GET relay: HTL exhausted — sending NotFound upstream" now means your node really had no copy. There is nothing to configure.
@@ -1290,7 +1302,7 @@ A single minute with targets but no sends is not a fault: the node can hold a se
 
 # Part VI — Upgrading
 
-## 13. How Auto-Update Works
+## 13. How Auto-Update Works <span class="badge badge-upd">UPDATED</span>
 
 > **Staying current is no longer optional** (v0.2.133). Freenet ships releases
 > frequently — sometimes several a day — and peers are expected to converge on
@@ -1392,6 +1404,8 @@ There is also a hard limit of 320 MiB of release downloads per node in any 24 ho
 `freenet service report` shows the current state, for example "Update to 0.2.NNN failed 2 time(s) in a row (next attempt in 95 min). Last error: …", and the log shows "Staying on the current version and trying the update again after a cooldown". A node a few hours behind the latest release while that line keeps appearing is working as intended. If it persists, check that the node can reach github.com.
 
 **A node that cannot join checks for an update sooner (since v0.2.166).** If your node has no connections at all, and three bootstrap rounds in a row have failed (each round tries every gateway it knows), it checks GitHub right away, unless a check already ran in the last hour (the startup check counts). Before v0.2.166 it waited for its next scheduled check, which could be several hours away. This matters when the network has moved to a release your node can no longer talk to: the node can now find that release, and stage it the same way as any other update, without waiting for the next scheduled check, which can be up to about 7.5 hours away. The log shows "No connection after repeated gateway handshake failures: checking GitHub" at INFO, then either "Handshake-failure check: newer version on GitHub, triggering auto-update" (INFO) or, if that version is pinned bad after a rollback or held back by this machine's install gate, "Handshake-failure check: newer version is locally blocked; not triggering auto-update" (WARN). The check runs at most once an hour while the node stays disconnected. The hourly limit is kept in memory and resets when the node restarts. The check is skipped while a release is on its download cooldown, and a skipped check does not use up the hour. It is also skipped when it would use a LOCKED-OUT node's once-a-day retry, because the node is probably offline and that retry would be wasted. There is no setting for this check. It is off whenever auto-update is off (`--disable-auto-update`, or a dev/dirty build).
+
+**Leftover backup files (since v0.2.170).** On Linux and macOS the updater swaps in the new binary with one atomic rename and no longer leaves a `freenet.old` file. On Windows, if the old `freenet.old` backup is locked (for example by antivirus), the updater moves the previous binary to a unique name such as `freenet.old.<pid>` instead of failing. These backups can restore an interrupted update, so delete leftover `freenet.old*` files only once the node runs normally on the new version.
 
 ## 14. Updating Manually
 
@@ -1968,6 +1982,7 @@ the *current* revision are additionally badged inline throughout the text.
 
 | Manual rev | Date | Freenet version | What changed |
 |---|---|---|---|
+| **1.31** | 2026-12-01 | 0.2.170 | Running a newer freenet.exe upgrades the installed Windows copy; atomic Unix binary swap and locked-backup fallback on Windows; contract code is not re-sent to peers that have it; Plumtree trims duplicate UPDATE fan-out; dashboard framing blocked and slow apps disconnected; damaged event logs and aborted requests handled; hosted per-user tracking capped. |
 | **1.30** | 2026-11-30 | 0.2.169 | Upload limit settable live from the dashboard, with daily and monthly totals; non-gateway peers default to 64 connections (a persisted 200 is lowered); zstd compression between v0.2.169+ peers; idle contracts evicted sooner while the closest co-hosts keep them; bogus observed addresses ignored; related-contract PUTs resolve state locally. |
 | **1.29** | 2026-11-29 | 0.2.168 | The 6 h stop on direct QUIC connects is removed; opt-in compile isolation for contract code; PUT retries a dead first hop and relays report success when they stored the contract; failed PUTs no longer leak disk charges; the macOS service wrapper backs off crash and exit-42 loops; Linux system installs get correct ownership; the updater binds version and tag; app archive permissions normalized; gzip telemetry. |
 | **1.28** | 2026-11-27 | 0.2.167 | All QUIC-capable peer pairs and gateway joins now start on QUIC, and prefer gateways accept direct QUIC joins from unknown nodes; GETs served at HTL 0; helper OOM kills no longer restart the node; a public address is kept behind a LAN gateway; slow host calls no longer count against the WASM budget; failed secret reads and repeated GET NotFound are logged. |
@@ -2000,8 +2015,21 @@ the *current* revision are additionally badged inline throughout the text.
 | **1.1** | 2026-09-05 | 0.2.133 | First living revision: Docker install, macOS app, version-floor warning, bounded logs, memory-aware budgets, dashboard growth, `fdev verify-merge`, backup guidance. Full delta ledger below. |
 | **1.0** | 2026-08-25 | 0.2.123 | Initial full manual: concepts, install, operations, ten-step self-check, troubleshooting, auto-update & rollback, secrets, tuning, developer intro, appendices. |
 
-**Revision 1.30 delta ledger** (every badge in *this* edition traces to a row
+**Revision 1.31 delta ledger** (every badge in *this* edition traces to a row
 here; "driver" names the upstream release or marks the change as editorial):
+
+| Section | Badge | Change | Driver |
+|---|---|---|---|
+| §2.3 Desktop apps | UPDATED | Running a newer freenet.exe from outside the install folder upgrades the installed copy (up to 3 replace tries) | v0.2.170 |
+| §3 Dashboard | UPDATED | Dashboard cannot be framed by other sites; an app with 1024 unread replies is disconnected | v0.2.170 |
+| §4.1 Background permission (hosted limits) | UPDATED | Per-user tracking capped at 100,000 users and app tokens at 10,000 | v0.2.170 |
+| §6.2 Options | UPDATED | Code-hash-first GET/PUT: contract code is not re-sent to peers that already have it | v0.2.170 |
+| §11.6 Disk usage growing | UPDATED | A damaged event-log tail is truncated; aborted requests are released so a retry runs fresh | v0.2.170 |
+| §11.9 Changes don't reach others | UPDATED | Plumtree pruning trims duplicate UPDATE fan-out, falling back to a full send | v0.2.170 |
+| §13 Auto-update | UPDATED | Atomic swap on Linux/macOS (no freenet.old); Windows moves a locked backup aside instead of failing | v0.2.170 |
+
+**Revision 1.30 delta ledger** (historical — these badges are no longer shown
+inline; kept so each edition's changes stay on the record):
 
 | Section | Badge | Change | Driver |
 |---|---|---|---|
@@ -2325,32 +2353,33 @@ inline; kept so each edition's changes stay on the record):
 <div class="growth-row"><span class="growth-label">rev 1.2</span><span class="growth-bar" style="width:41%">19 sections (+4 subsections) + 5 appendices · 7 updated</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.3</span><span class="growth-bar" style="width:43%">19 sections + 5 appendices · 8 updated</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.4</span><span class="growth-bar" style="width:45%">19 sections (+1 subsection) + 5 appendices · 7 updated, 1 new</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.5</span><span class="growth-bar" style="width:48%">19 sections (+2 subsections) + 5 appendices · 3 updated, 1 new</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.6</span><span class="growth-bar" style="width:50%">19 sections (+3 subsections) + 5 appendices · 3 updated, 1 new</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.7</span><span class="growth-bar" style="width:52%">19 sections (+3 subsections) + 5 appendices · 3 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.8</span><span class="growth-bar" style="width:54%">19 sections (+4 subsections) + 5 appendices · 3 updated, 1 new</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.9</span><span class="growth-bar" style="width:56%">19 sections (+4 subsections) + 5 appendices · 3 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.10</span><span class="growth-bar" style="width:58%">19 sections (+4 subsections) + 5 appendices · 2 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.11</span><span class="growth-bar" style="width:60%">19 sections (+4 subsections) + 5 appendices · 3 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.12</span><span class="growth-bar" style="width:62%">19 sections (+4 subsections) + 5 appendices · 2 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.13</span><span class="growth-bar" style="width:64%">19 sections (+4 subsections) + 5 appendices · 4 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.14</span><span class="growth-bar" style="width:66%">19 sections (+5 subsections) + 5 appendices · 4 updated, 1 new</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.15</span><span class="growth-bar" style="width:68%">19 sections (+5 subsections) + 5 appendices · 2 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.16</span><span class="growth-bar" style="width:71%">19 sections (+5 subsections) + 5 appendices · 2 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.17</span><span class="growth-bar" style="width:73%">19 sections (+5 subsections) + 5 appendices · 5 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.18</span><span class="growth-bar" style="width:75%">19 sections (+5 subsections) + 5 appendices · 3 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.19</span><span class="growth-bar" style="width:77%">19 sections (+5 subsections) + 5 appendices · 4 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.20</span><span class="growth-bar" style="width:79%">19 sections (+6 subsections) + 5 appendices · 4 updated, 1 new</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.21</span><span class="growth-bar" style="width:81%">19 sections (+6 subsections) + 5 appendices · 2 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.22</span><span class="growth-bar" style="width:83%">19 sections (+6 subsections) + 5 appendices · 3 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.23</span><span class="growth-bar" style="width:85%">19 sections (+6 subsections) + 5 appendices · 4 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.24</span><span class="growth-bar" style="width:87%">19 sections (+6 subsections) + 5 appendices · 3 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.25</span><span class="growth-bar" style="width:90%">19 sections (+6 subsections) + 5 appendices · 2 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.26</span><span class="growth-bar" style="width:92%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.27</span><span class="growth-bar" style="width:94%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.28</span><span class="growth-bar" style="width:96%">19 sections (+6 subsections) + 5 appendices · 8 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.29</span><span class="growth-bar" style="width:98%">19 sections (+6 subsections) + 5 appendices · 10 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.30</span><span class="growth-bar" style="width:100%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.5</span><span class="growth-bar" style="width:47%">19 sections (+2 subsections) + 5 appendices · 3 updated, 1 new</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.6</span><span class="growth-bar" style="width:49%">19 sections (+3 subsections) + 5 appendices · 3 updated, 1 new</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.7</span><span class="growth-bar" style="width:51%">19 sections (+3 subsections) + 5 appendices · 3 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.8</span><span class="growth-bar" style="width:53%">19 sections (+4 subsections) + 5 appendices · 3 updated, 1 new</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.9</span><span class="growth-bar" style="width:55%">19 sections (+4 subsections) + 5 appendices · 3 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.10</span><span class="growth-bar" style="width:57%">19 sections (+4 subsections) + 5 appendices · 2 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.11</span><span class="growth-bar" style="width:59%">19 sections (+4 subsections) + 5 appendices · 3 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.12</span><span class="growth-bar" style="width:61%">19 sections (+4 subsections) + 5 appendices · 2 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.13</span><span class="growth-bar" style="width:63%">19 sections (+4 subsections) + 5 appendices · 4 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.14</span><span class="growth-bar" style="width:65%">19 sections (+5 subsections) + 5 appendices · 4 updated, 1 new</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.15</span><span class="growth-bar" style="width:67%">19 sections (+5 subsections) + 5 appendices · 2 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.16</span><span class="growth-bar" style="width:70%">19 sections (+5 subsections) + 5 appendices · 2 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.17</span><span class="growth-bar" style="width:72%">19 sections (+5 subsections) + 5 appendices · 5 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.18</span><span class="growth-bar" style="width:74%">19 sections (+5 subsections) + 5 appendices · 3 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.19</span><span class="growth-bar" style="width:76%">19 sections (+5 subsections) + 5 appendices · 4 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.20</span><span class="growth-bar" style="width:78%">19 sections (+6 subsections) + 5 appendices · 4 updated, 1 new</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.21</span><span class="growth-bar" style="width:80%">19 sections (+6 subsections) + 5 appendices · 2 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.22</span><span class="growth-bar" style="width:82%">19 sections (+6 subsections) + 5 appendices · 3 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.23</span><span class="growth-bar" style="width:84%">19 sections (+6 subsections) + 5 appendices · 4 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.24</span><span class="growth-bar" style="width:86%">19 sections (+6 subsections) + 5 appendices · 3 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.25</span><span class="growth-bar" style="width:88%">19 sections (+6 subsections) + 5 appendices · 2 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.26</span><span class="growth-bar" style="width:90%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.27</span><span class="growth-bar" style="width:92%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.28</span><span class="growth-bar" style="width:94%">19 sections (+6 subsections) + 5 appendices · 8 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.29</span><span class="growth-bar" style="width:96%">19 sections (+6 subsections) + 5 appendices · 10 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.30</span><span class="growth-bar" style="width:98%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.31</span><span class="growth-bar" style="width:100%">19 sections (+6 subsections) + 5 appendices · 7 updated</span></div>
 </div>
 
 *Reading the chart:* each future revision adds a row; the bar length is
@@ -2360,7 +2389,7 @@ listed in their rows to see exactly what to re-read.
 
 ---
 
-<p class="footer-note">Freenet User Manual rev 1.30 · covers Freenet v0.2.169 ·
+<p class="footer-note">Freenet User Manual rev 1.31 · covers Freenet v0.2.170 ·
 maintained in <code>docs/user-manual/</code> of
 <a href="https://github.com/freenet/freenet-core">freenet-core</a> ·
 online manual: <a href="https://freenet.org/resources/manual/">freenet.org/resources/manual</a></p>
