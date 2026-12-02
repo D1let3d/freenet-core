@@ -7,9 +7,9 @@
 <p class="cover-subtitle">Everything you need to install, use, check, fix, and grow with your Freenet node.</p>
 
 <table class="cover-meta">
-<tr><td>Manual revision</td><td><strong>1.31</strong></td></tr>
-<tr><td>Written against Freenet</td><td><strong>v0.2.170</strong></td></tr>
-<tr><td>Date</td><td><strong>2026-12-01</strong></td></tr>
+<tr><td>Manual revision</td><td><strong>1.32</strong></td></tr>
+<tr><td>Written against Freenet</td><td><strong>v0.2.171</strong></td></tr>
+<tr><td>Date</td><td><strong>2026-12-02</strong></td></tr>
 <tr><td>Source</td><td><code>docs/user-manual/</code> in freenet-core</td></tr>
 </table>
 </div>
@@ -134,7 +134,7 @@ central index.
 - **Network:** an ordinary internet connection. Freenet uses UDP (default port
   31337) and works behind most home routers/NAT without configuration.
 
-### 2.2 Recommended install (Linux and macOS)
+### 2.2 Recommended install (Linux and macOS) <span class="badge badge-upd">UPDATED</span>
 
 Run the official installer:
 
@@ -150,6 +150,8 @@ The installer:
 - on Linux, prefers a system-wide service when it can elevate (root or sudo),
   otherwise installs a user service with *lingering* enabled so the node keeps
   running when you're logged out.
+
+**The installer checks the release signature (since v0.2.171).** `install.sh` and `install.ps1` download `SHA256SUMS.txt.sig` with the release. If it is missing they refuse to install ("SHA256SUMS.txt.sig is missing; refusing to install an unverified release."); if it is not exactly 64 bytes they refuse with "SHA256SUMS.txt.sig has invalid length (N bytes, expected 64); refusing to install." When OpenSSL 3 or later is available (`install.sh` also looks in the usual Homebrew locations), they verify the signature against the Freenet release key built into the script. If it does not match, they stop with "Release signature verification failed for SHA256SUMS.txt ... refusing to install." Without OpenSSL 3, for example on stock macOS, which ships LibreSSL, the installer prints "OpenSSL >= 3.0 not found; skipping ed25519 signature verification of SHA256SUMS.txt." (`install.ps1` says "not found on PATH") and installs after checking only the SHA256 checksum. Run `brew install openssl@3` to get the full check. On Windows the installer always refuses a current binary that has no Authenticode signature. It installs an older, unsigned release (from before v0.2.131) only when OpenSSL 3 has verified the manifest signature. The official Docker image build also stops if it cannot fetch and verify the signature.
 
 Two installer fixes landed in v0.2.135 that matter if the first install didn't
 take cleanly:
@@ -177,7 +179,7 @@ You can customize it with environment variables before the command:
 > supervisor, a node detects the update, exits… and stays stopped on the old
 > version. Install the service unless you know you want manual control.
 
-### 2.3 Desktop apps: macOS and Windows <span class="badge badge-upd">UPDATED</span>
+### 2.3 Desktop apps: macOS and Windows
 
 **macOS** now has a first-class app: download the DMG from
 <https://freenet.org/>, drag Freenet to Applications, and launch it. The app
@@ -342,7 +344,7 @@ first, so setting `home` is still worth doing.
 
 Full details are in `docs/nix.md` in the source repository.
 
-## 3. First Run and the Dashboard <span class="badge badge-upd">UPDATED</span>
+## 3. First Run and the Dashboard
 
 If you installed with the service (the default), the node is already running.
 Open the **dashboard**:
@@ -515,7 +517,7 @@ If you run a node that many people reach through a reverse proxy: a single deleg
 
 **Saves no longer pause for minutes (since v0.2.147).** When an app saves something, such as a message, a post or a settings change, your node first sends a short summary to a nearby peer to see whether it already has that data. If the reply to that check got lost, older nodes waited a timeout that grew with the size of the app's data before they sent the full data. For River rooms that wait was about 1.5 to 2.5 minutes. The save did go through in the end, but the app looked frozen in the meantime. Since v0.2.147 the node stops waiting for a lost reply after a few seconds (at most about 15 with default settings) and sends the full data straight away. You don't need to do anything, and there is nothing to configure. If your node log shows the line "PUT summary-first: probe timed out; falling through to full-state driver", this fallback ran. It is normal and the save still completes. If a save still takes minutes, the cause is something else: work through §7 and §11.
 
-### 4.1 When an app asks to run in the background <span class="badge badge-upd">UPDATED</span>
+### 4.1 When an app asks to run in the background
 
 Normally the private half of an app — its delegate — runs only while the app is
 open. From **v0.2.138** an app can ask to keep running with **no tab open**: a
@@ -813,13 +815,19 @@ If you leave `total-bandwidth-limit` unset (the default) or set it to 0, none of
 
 **A silent QUIC path is kept up to 120 seconds (since v0.2.159).** If a peer goes silent on a QUIC path that carries data, new data moves to the normal UDP connection after about 10–15 seconds, so nothing new is lost. Before v0.2.159 the node also closed the QUIC path after about 70 seconds of silence, and one-packet messages still waiting for an acknowledgement on it were lost. Since v0.2.159 a path that still has its UDP connection stays open: if the peer is heard again within 120 seconds those messages are delivered; if not, the path ends at 120 seconds. A busy path can still close earlier, about 15–25 seconds into an outage, if its sends stop moving. A QUIC-only path with no UDP connection still closes at about 70 seconds. There is nothing to configure. With telemetry on, QUIC path closes your node makes itself are now reported as `liveness_tx` or `closed_tx` instead of `reset`.
 
-**Connections start on QUIC, including gateway joins (since v0.2.167).** Until v0.2.163, every peer connection was first set up over UDP and only then upgraded to a QUIC path. From v0.2.164 to v0.2.166, about a quarter of eligible peer pairs set up their connection directly over QUIC. Since v0.2.167, every pair of peers that both run `transport-quic = "prefer"` (the unset default) and both have their QUIC endpoint up sets up its connection directly over QUIC. The pairs are picked by a fixed hash of the two peers' keys, and this choice is separate from the data ramp. The node that accepts the connection decides, using the lower of the two releases' shares. So a pair where one side runs v0.2.164 to v0.2.166 stays at about a quarter, and a pair where either side runs an older release keeps the old setup. If a direct QUIC setup fails, only that connection falls back to the normal UDP setup, so the connection still forms. Since v0.2.168 the node never stops trying direct QUIC because of failures. From v0.2.164 to v0.2.167, a node that saw this with 3 different peers stopped direct QUIC connects for 6 hours and logged at INFO "QUIC-native connects off after native failures with distinct peers" (or, for connections it accepts, "QUIC-native decisions off as acceptor after native failures with distinct joiners"). Neither message appears since v0.2.168, and the telemetry fields `connect_native_demotions` and `connect_native_acceptor_demotions` are always 0. If your QUIC path is broken, connects still form, but each one waits for the QUIC attempt to fail first. To stop direct QUIC setups, set `transport-quic = "shadow"` or `"off"`. Joining through a gateway can now start on QUIC too: a joining node on v0.2.167 or later tries QUIC first when the gateway index marks that gateway as native, and falls back to UDP if that fails. After a failed QUIC join, the node doesn't try QUIC with that gateway again for 10 minutes. If you run a gateway: since v0.2.167, a gateway on `prefer` accepts direct QUIC joins from nodes it has not seen before, whether or not it is listed in the index. A gateway on `transport-quic = "shadow"` or `"off"` does not accept them, and setting one of those is the only way to turn this off. There is no setting for the share. A node on `"shadow"` or `"off"` never sets up connections this way. With telemetry on, the node reports how its direct QUIC setups ended (`connect_native_setup_*`), with no peer address.
+**Connections start on QUIC, including gateway joins (since v0.2.167).** Until v0.2.163, every peer connection was first set up over UDP and only then upgraded to a QUIC path. From v0.2.164 to v0.2.166, about a quarter of eligible peer pairs set up their connection directly over QUIC. Since v0.2.167, every pair of peers that both run `transport-quic = "prefer"` (the unset default) and both have their QUIC endpoint up sets up its connection directly over QUIC. The pairs are picked by a fixed hash of the two peers' keys, and this choice is separate from the data ramp. The node that accepts the connection decides, using the lower of the two releases' shares. So a pair where one side runs v0.2.164 to v0.2.166 stays at about a quarter, and a pair where either side runs an older release keeps the old setup. If a direct QUIC setup fails, only that connection falls back to the normal UDP setup, so the connection still forms. Since v0.2.168 the node never stops trying direct QUIC because of failures. From v0.2.164 to v0.2.167, a node that saw this with 3 different peers stopped direct QUIC connects for 6 hours and logged at INFO "QUIC-native connects off after native failures with distinct peers" (or, for connections it accepts, "QUIC-native decisions off as acceptor after native failures with distinct joiners"). Neither message appears since v0.2.168, and the telemetry fields `connect_native_demotions` and `connect_native_acceptor_demotions` are always 0. If your QUIC path is broken, connects still form, but each one waits for the QUIC attempt to fail first. To stop direct QUIC setups, set `transport-quic = "shadow"` or `"off"`. Joining through a gateway can now start on QUIC too: a joining node on v0.2.167 or later tries QUIC first when the gateway index marks that gateway as native, and falls back to UDP if that fails. In v0.2.167 to v0.2.170, any failed QUIC join stopped the node from trying QUIC with that gateway for 10 minutes. Since v0.2.171, with UDP fallback on (the default), the 10-minute pause starts only if the UDP join that follows succeeds, which shows that QUIC was the problem. If the UDP join fails too, the gateway itself is probably unreachable, so no pause is set, any existing pause is cleared, and the next attempt tries QUIC again at once. If you run a gateway: since v0.2.167, a gateway on `prefer` accepts direct QUIC joins from nodes it has not seen before, whether or not it is listed in the index. A gateway on `transport-quic = "shadow"` or `"off"` does not accept them, and setting one of those is the only way to turn this off. Since v0.2.171, a peer that rejoins from an address that already has a connection to your gateway keeps that connection's normal share of incoming traffic. Before, its packets were counted against the smaller allowance for new joiners and could be dropped. There is no setting for the share. A node on `"shadow"` or `"off"` never sets up connections this way. With telemetry on, the node reports how its direct QUIC setups ended (`connect_native_setup_*`), with no peer address.
+
+**Direct QUIC joins are throttled after a gateway restart (since v0.2.171).** After a gateway starts, it limits how many new nodes can join per second: 5 a second for the first 30 seconds, then 20 a second until 2 minutes have passed, then no limit. UDP joins always had this limit. Since v0.2.171 direct QUIC joins have their own limit at the same rates, counted from when the QUIC endpoint starts. The two limits are separate, so a gateway can take up to 10 joins a second across both paths (then 40). A QUIC join over the limit is silently dropped, and the joining node treats it like any other failed QUIC join. By default it then joins over UDP and pauses QUIC with that gateway for 10 minutes. So for the first 10 minutes or so after a gateway restart, expect more joins to arrive over UDP. This is normal and fixes itself. There is nothing to configure. With metrics on, these drops are counted as the `throttled_ramp` gateway-admission outcome.
 
 **Fewer lost messages on direct QUIC connections (since v0.2.165).** On a connection that started directly over QUIC, a message sometimes has to wait for the other peer to allow another stream. Before v0.2.165, if that wait passed its deadline (1 s for a small message, 2 s for a large message or a stream), the node dropped the message, because such a connection has no UDP fallback. Since v0.2.165 the node tries the same connection up to two more times and drops the message only after about 3 s (small message) or 6 s (large message or stream). Nothing reached the other peer on a failed attempt, so a retry cannot deliver a message twice. There is nothing to configure. With telemetry on, `not_opened_retried` and `not_opened_retry_sent` count the retries and the messages they saved. `native_short_queue_full` counts messages refused because the connection's send queue was already full.
 
 **Peer traffic is compressed (since v0.2.169).** Your node now uses zstd to compress larger messages and QUIC streams it sends to other peers. It does this only when the peer at the other end reports v0.2.169 or later. Traffic to older peers, or to peers whose version is unknown, is sent uncompressed as before, so mixed-version networks keep working. Only messages of 1,200 bytes or more are tried. The compressed form is used only if it is at least 64 bytes smaller and at least 5% smaller than the original. Data that does not shrink, such as media that is already compressed, goes out unchanged. Bandwidth use should drop as more of your peers upgrade. There is nothing to configure and no switch to turn it off. The receiving node limits how far compressed data can expand and how much compressed data it holds per stream, so a peer cannot exhaust your memory with a small "zip bomb" message. Such a stream is dropped. If the log shows the warning "QUIC path: failed to initialize zstd stream decoder", that one QUIC stream was dropped. The connection itself carries on.
 
-To keep your data on UDP, set `quic-data-percent = 0` (or `transport-quic = "shadow"`); either also keeps your full connection limit. To turn QUIC off entirely, set `transport-quic = "off"`; since v0.2.157 that is deprecated and logs `transport-quic = "off" is deprecated: QUIC is to replace the UDP transport, and a later release will not offer a way to turn it off`, so plan for it to go away. An unknown or misspelled value is treated as `off` and logs "Unknown transport-quic value; QUIC stays off" (no deprecation warning). If the endpoint cannot be created, the node logs a warning and runs with QUIC off. With telemetry on, the node also reports its QUIC endpoint state (`up`, `off_config`, `off_platform`, `off_breaker`, `off_bind`, `off_abort`, `died` or `unknown`) to the same central endpoint, with no peer address. `quic-max-paths` (`--quic-max-paths`, `FREENET_QUIC_MAX_PATHS`, enforced since v0.2.156) caps how many QUIC paths the node holds at once, counting paths being offered or dialed. It defaults to `max-number-of-connections`, a larger value is lowered to that, `0` turns QUIC upgrades off, and a value that is not a whole number is ignored with a warning.
+To keep your data on UDP, set `quic-data-percent = 0` (or `transport-quic = "shadow"`); either also keeps your full connection limit. To turn QUIC off entirely, set `transport-quic = "off"`; since v0.2.157 that is deprecated and logs `transport-quic = "off" is deprecated: QUIC is to replace the UDP transport, and a later release will not offer a way to turn it off`, so plan for it to go away. An unknown or misspelled value is treated as `off` and logs "Unknown transport-quic value; QUIC stays off" (no deprecation warning). If the endpoint cannot be created, the node logs a warning and runs with QUIC off. With telemetry on, the node also reports its QUIC endpoint state (`up`, `off_config`, `off_platform`, `off_breaker`, `off_bind`, `off_abort`, `died` or `unknown`) to the same central endpoint, with no peer address. `quic-max-paths` (`--quic-max-paths`, `FREENET_QUIC_MAX_PATHS`, enforced since v0.2.156) caps how many QUIC paths the node holds at once, counting paths being offered or dialed. It defaults to `max-number-of-connections`, a larger value is lowered to that, `0` turns QUIC upgrades and (since v0.2.171) QUIC-native connections off, and a value that is not a whole number is ignored with a warning.
+
+**Native QUIC connections count toward `quic-max-paths` (since v0.2.171).** A QUIC-native connection now takes a slot from the same `quic-max-paths` limit as upgraded paths and gateway joiners. Before, a native connection could open whenever `transport-quic` was `prefer`, even with `quic-max-paths = 0`, while the crash breaker was keeping QUIC off, or when the path limit was full. Now a node uses native QUIC only when `transport-quic` is `prefer`, `quic-max-paths` is above 0, the crash breaker is not keeping QUIC off, and a path slot is free. There is nothing new to configure.
+
+**Busy gateways no longer stall on new connections (since v0.2.171).** Before v0.2.171, a gateway whose inbound-connection queue was full could stop reading all UDP and QUIC traffic until the queue drained. Now it drops only the new handshake and logs at WARN "Inbound connection notifier queue full; dropping completed gateway handshake". The joining peer tries again. An occasional line under heavy join load is harmless. If it appears all the time, the node is overloaded. Also since v0.2.171, a streamed message on a native QUIC connection is retried up to two times when the peer has not yet allowed another stream. Before, it was dropped.
 
 **QUIC memory counts toward the connection limit (since v0.2.157).** When your node can send data over QUIC (`prefer` with a data share above 0, from `quic-data-percent` or the release's ramp, and `quic-max-paths` not 0), QUIC's memory is counted in the node's total and it lowers its connection limit so that QUIC uses at most an eighth of the machine's memory: roughly 48 connections at 1 GiB of RAM, 80 at 2 GiB, 161 at 4 GiB and 323 at 8 GiB, so the default `max-number-of-connections` (64 on peers since v0.2.169, 200 on gateways) is lowered on peers with less than roughly 1.3 GiB of memory and on gateways with less than about 5 GiB. It is never lowered below `min-number-of-connections`, `quic-max-paths` follows the lowered limit, and `config.toml` is not changed. The node logs this once at startup: at INFO ("Connection limit lowered from ... (the default value) to N for QUIC memory on this host") for the default, or as a warning ("max-number-of-connections X is more than QUIC's memory fits on this host (M MiB); running with N") for a value you set. Only a node with `quic-data-percent = 0`, `transport-quic = "shadow"` or `quic-max-paths = 0` keeps its full limit. The "Connection limit lowered" line appears only when you left `max-number-of-connections` at its default.
 
@@ -1015,7 +1023,7 @@ The self-check is designed so that **every failing step points at a fix**:
 - Anything you can't classify → generate a diagnostic report (§10) and ask for
   help (§12).
 
-## 10. Diagnostic Reports
+## 10. Diagnostic Reports <span class="badge badge-upd">UPDATED</span>
 
 When you need help — or want a snapshot of node health for your own records —
 generate a diagnostic report:
@@ -1059,8 +1067,10 @@ one thing your node now does that **trusts your operating system's certificate
 store** as well as Freenet's bundled one. That lets `freenet service report`
 work on networks where an administrator inspects HTTPS through a proxy whose
 certificate is installed on the machine. It is deliberately limited to reports:
-`freenet update` and auto-update still accept only the bundled certificates, so
-on such a network they keep failing until release signatures are mandatory.
+`freenet update` and auto-update still accept only the bundled certificates
+(release signatures are mandatory since v0.2.171, but trusting the OS
+certificate store for updates is still undecided), so on such a network updates
+keep failing.
 If an upload fails, the error now ends with the fallback: re-run with
 `--local <PATH>` and send the file privately to a Freenet developer — for
 example as a direct message on Matrix, not in the public room, since it holds
@@ -1175,7 +1185,7 @@ The node raises its own file-descriptor limit at startup to the kernel hard
 limit automatically. If you still see `EMFILE`/fd errors on an unusual setup,
 raise the hard limit for the service (systemd: `LimitNOFILE=`), then restart.
 
-### 11.6 Disk usage growing <span class="badge badge-upd">UPDATED</span>
+### 11.6 Disk usage growing
 
 Hosted contract state is bounded (default 1 GiB; overall disk budget is
 additionally capped — §17) and evicted least-valuable-first. Since v0.2.130,
@@ -1272,6 +1282,8 @@ A single minute with targets but no sends is not a fault: the node can hold a se
 
 **Fast-changing contracts are rate-limited instead of frozen (since v0.2.158).** Before v0.2.158, if a spot check decided a contract's merge did not settle, your node stopped passing on that contract's updates for a while, longer each time, and the check could be wrong, so a healthy contract could stop updating for no visible reason. Since v0.2.158 that check is only counted for diagnostics. Instead each contract gets a merge budget: up to 600 updates in a burst, refilling at one every 50 ms (about 20 per second). Once it is used up, updates arriving from other peers holding the contract are dropped, and at most once a minute per contract the node logs at INFO "Broadcasts for a contract dropped: over this node's per-contract merge budget" (`event="contract_merge_budget_exceeded"`, with the contract id). The dashboard's UPDATE row has two new tiles: "Merge-budget-dropped" (non-zero means some contract changes faster than a healthy one does, usually because its merge never settles) and "Merge-budget-unmetered", which should stay 0 (otherwise the node tracks more than 16,384 active contracts and some are not rate-limited). With OpenTelemetry on, these are `freenet.contract.updates` with `result=merge_budget_dropped` / `merge_budget_unmetered`, and spot-check hits are `freenet.contract.broken_invariant.detections`. There is nothing to configure.
 
+**Each contract's outgoing updates have a byte budget (since v0.2.171).** Your node now limits how much update traffic it sends for any one contract: a burst of up to 2 MiB, then about 4 KiB per second on average (about 350 MB a day). If you set `total-bandwidth-limit` and 20% of it is less than 4 KiB/s, each contract's rate drops to 20% of your limit, but never below 512 bytes per second, and its burst shrinks in proportion. A higher limit never raises the budget above 4 KiB/s. A contract over its budget does not lose updates. They are held back and sent as the budget refills, and a newer update can replace one still waiting. Before v0.2.171, one contract with a never-settling merge, or an app republishing a multi-megabyte state again and again, could use most of your upload. Normal apps such as chat rooms stay well inside the budget. Large contracts that change often may now take longer to reach other peers. There is nothing to configure and no switch to turn it off. At INFO, the periodic update-propagation summary adds a line "update_propagation_summary budget" when broadcasts were held back; its `budget_deferred` counts how many times a contract started being held back. Rarely you may see "Broadcast budget table saturated with active/indebted contracts": the node is tracking more than 4,096 busy contracts and paces the extra ones in one shared budget. No action is needed. If it keeps appearing, report it with your logs.
+
 **Large contract updates use bounded memory (since v0.2.160).** Before v0.2.160, when your node passed on an update to a contract whose state is several megabytes, it prepared the copies for subscribers and peers side by side. Up to about a dozen copies could be in memory at once, so a node hosting a big, busy contract could see sudden memory jumps or be killed for running out of memory. Since v0.2.160, every update to a state of 4 MiB or more waits in the node's large-transfer queue, and the node sends at most 2 such copies at a time across all contracts. Contracts under 4 MiB are not affected. A contract this large with many subscribers may take a little longer to reach all of them. There is nothing to configure.
 
 **Large transfers failing after a few days of uptime (fixed in v0.2.160 and v0.2.161).** Before v0.2.160, a node running for several days could stop delivering its large messages to peers over the UDP transport: large contract states, uploads, and anything sent in chunks. Pairs whose data went over QUIC were not affected. The messages were dropped with no error on either side, so gets, puts and updates of large contracts failed or timed out while small ones worked. A restart cleared it for a few more days. Since v0.2.160 the receiving peer no longer mistakes these transfers for another kind of stream. **A second cause is fixed in v0.2.161.** Every large transfer carries a number that identifies it on its connection. Before v0.2.161, each worker thread inside the node took these numbers from its own range, and the node keeps creating new threads. After long uptime, an old thread's range could run into a newer thread's range, so two transfers on the same connection could get the same number. The receiving peer then dropped the second transfer as already finished, again with no error on either side. Since v0.2.161 the whole node takes these numbers from one shared counter, so a number is not reused until about two billion transfers have been sent. There is nothing to configure, and older peers read the transfers the same way. If large transfers still fail on a long-running node, first make sure it runs v0.2.161 or later, then capture a report (§10) and ask for help (§12).
@@ -1337,6 +1349,16 @@ you from a bad release. The pipeline:
    in-limit download could be killed part-way, restart the old version, and
    repeat forever. Only a node already on v0.2.143 or later gets this; one on an
    older release updates the old way one last time.
+
+   **Release signatures are mandatory (since v0.2.171).** `freenet update` and
+   auto-update now refuse any release that does not publish
+   `SHA256SUMS.txt.sig`, and log "Release is missing SHA256SUMS.txt.sig but a
+   release signature is required; refusing to install." Before v0.2.171 such a
+   release was installed with only a warning. A signature that does not verify
+   was already refused. Your node keeps running its current version. A missing
+   signature is treated as temporary (for example, files still uploading) and
+   is retried after the normal cooldown. It does not count as a failed install
+   and does not block that version. There is nothing to configure.
 3. **Swap & restart.** The verified binary replaces the old one (which is kept
    as the known-good fallback) and the service restarts on the new version.
 4. **Probation.** For a short period after an update the node is "on
@@ -1982,6 +2004,7 @@ the *current* revision are additionally badged inline throughout the text.
 
 | Manual rev | Date | Freenet version | What changed |
 |---|---|---|---|
+| **1.32** | 2026-12-02 | 0.2.171 | Release signatures are mandatory in the updater, the installers and the Docker build (installers without OpenSSL 3 still skip the cryptographic check); native QUIC joins follow the gateway restart ramp and the 10-minute pause applies only after a UDP fallback; quic-max-paths now limits native connections; per-contract broadcast byte budget. |
 | **1.31** | 2026-12-01 | 0.2.170 | Running a newer freenet.exe upgrades the installed Windows copy; atomic Unix binary swap and locked-backup fallback on Windows; contract code is not re-sent to peers that have it; Plumtree trims duplicate UPDATE fan-out; dashboard framing blocked and slow apps disconnected; damaged event logs and aborted requests handled; hosted per-user tracking capped. |
 | **1.30** | 2026-11-30 | 0.2.169 | Upload limit settable live from the dashboard, with daily and monthly totals; non-gateway peers default to 64 connections (a persisted 200 is lowered); zstd compression between v0.2.169+ peers; idle contracts evicted sooner while the closest co-hosts keep them; bogus observed addresses ignored; related-contract PUTs resolve state locally. |
 | **1.29** | 2026-11-29 | 0.2.168 | The 6 h stop on direct QUIC connects is removed; opt-in compile isolation for contract code; PUT retries a dead first hop and relays report success when they stored the contract; failed PUTs no longer leak disk charges; the macOS service wrapper backs off crash and exit-42 loops; Linux system installs get correct ownership; the updater binds version and tag; app archive permissions normalized; gzip telemetry. |
@@ -2015,8 +2038,19 @@ the *current* revision are additionally badged inline throughout the text.
 | **1.1** | 2026-09-05 | 0.2.133 | First living revision: Docker install, macOS app, version-floor warning, bounded logs, memory-aware budgets, dashboard growth, `fdev verify-merge`, backup guidance. Full delta ledger below. |
 | **1.0** | 2026-08-25 | 0.2.123 | Initial full manual: concepts, install, operations, ten-step self-check, troubleshooting, auto-update & rollback, secrets, tuning, developer intro, appendices. |
 
-**Revision 1.31 delta ledger** (every badge in *this* edition traces to a row
+**Revision 1.32 delta ledger** (every badge in *this* edition traces to a row
 here; "driver" names the upstream release or marks the change as editorial):
+
+| Section | Badge | Change | Driver |
+|---|---|---|---|
+| §2.2 Recommended install | UPDATED | install.sh / install.ps1 require SHA256SUMS.txt.sig and verify it when OpenSSL 3 is present; warn and skip otherwise | v0.2.171 |
+| §6.2 Options | UPDATED | Native QUIC joins follow the gateway restart ramp; the 10-minute gateway pause starts only after a UDP fallback; quic-max-paths and the crash breaker cover native connections | v0.2.171 |
+| §10 Diagnostic reports | UPDATED | Corporate-proxy note: signatures are now mandatory, but updates still trust only the bundled certificates | v0.2.171 |
+| §11.9 Changes don't reach others | UPDATED | Per-contract broadcast byte budget slows large, frequently republished contracts | v0.2.171 |
+| §13 Auto-update | UPDATED | A release without SHA256SUMS.txt.sig is refused and retried after the cooldown | v0.2.171 |
+
+**Revision 1.31 delta ledger** (historical — these badges are no longer shown
+inline; kept so each edition's changes stay on the record):
 
 | Section | Badge | Change | Driver |
 |---|---|---|---|
@@ -2364,22 +2398,23 @@ inline; kept so each edition's changes stay on the record):
 <div class="growth-row"><span class="growth-label">rev 1.13</span><span class="growth-bar" style="width:63%">19 sections (+4 subsections) + 5 appendices · 4 updated</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.14</span><span class="growth-bar" style="width:65%">19 sections (+5 subsections) + 5 appendices · 4 updated, 1 new</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.15</span><span class="growth-bar" style="width:67%">19 sections (+5 subsections) + 5 appendices · 2 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.16</span><span class="growth-bar" style="width:70%">19 sections (+5 subsections) + 5 appendices · 2 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.17</span><span class="growth-bar" style="width:72%">19 sections (+5 subsections) + 5 appendices · 5 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.18</span><span class="growth-bar" style="width:74%">19 sections (+5 subsections) + 5 appendices · 3 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.19</span><span class="growth-bar" style="width:76%">19 sections (+5 subsections) + 5 appendices · 4 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.20</span><span class="growth-bar" style="width:78%">19 sections (+6 subsections) + 5 appendices · 4 updated, 1 new</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.21</span><span class="growth-bar" style="width:80%">19 sections (+6 subsections) + 5 appendices · 2 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.22</span><span class="growth-bar" style="width:82%">19 sections (+6 subsections) + 5 appendices · 3 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.23</span><span class="growth-bar" style="width:84%">19 sections (+6 subsections) + 5 appendices · 4 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.24</span><span class="growth-bar" style="width:86%">19 sections (+6 subsections) + 5 appendices · 3 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.25</span><span class="growth-bar" style="width:88%">19 sections (+6 subsections) + 5 appendices · 2 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.26</span><span class="growth-bar" style="width:90%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.27</span><span class="growth-bar" style="width:92%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.28</span><span class="growth-bar" style="width:94%">19 sections (+6 subsections) + 5 appendices · 8 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.29</span><span class="growth-bar" style="width:96%">19 sections (+6 subsections) + 5 appendices · 10 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.30</span><span class="growth-bar" style="width:98%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.31</span><span class="growth-bar" style="width:100%">19 sections (+6 subsections) + 5 appendices · 7 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.16</span><span class="growth-bar" style="width:68%">19 sections (+5 subsections) + 5 appendices · 2 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.17</span><span class="growth-bar" style="width:70%">19 sections (+5 subsections) + 5 appendices · 5 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.18</span><span class="growth-bar" style="width:72%">19 sections (+5 subsections) + 5 appendices · 3 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.19</span><span class="growth-bar" style="width:74%">19 sections (+5 subsections) + 5 appendices · 4 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.20</span><span class="growth-bar" style="width:76%">19 sections (+6 subsections) + 5 appendices · 4 updated, 1 new</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.21</span><span class="growth-bar" style="width:78%">19 sections (+6 subsections) + 5 appendices · 2 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.22</span><span class="growth-bar" style="width:80%">19 sections (+6 subsections) + 5 appendices · 3 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.23</span><span class="growth-bar" style="width:82%">19 sections (+6 subsections) + 5 appendices · 4 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.24</span><span class="growth-bar" style="width:84%">19 sections (+6 subsections) + 5 appendices · 3 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.25</span><span class="growth-bar" style="width:86%">19 sections (+6 subsections) + 5 appendices · 2 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.26</span><span class="growth-bar" style="width:88%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.27</span><span class="growth-bar" style="width:90%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.28</span><span class="growth-bar" style="width:92%">19 sections (+6 subsections) + 5 appendices · 8 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.29</span><span class="growth-bar" style="width:94%">19 sections (+6 subsections) + 5 appendices · 10 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.30</span><span class="growth-bar" style="width:96%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.31</span><span class="growth-bar" style="width:98%">19 sections (+6 subsections) + 5 appendices · 7 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.32</span><span class="growth-bar" style="width:100%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
 </div>
 
 *Reading the chart:* each future revision adds a row; the bar length is
@@ -2389,7 +2424,7 @@ listed in their rows to see exactly what to re-read.
 
 ---
 
-<p class="footer-note">Freenet User Manual rev 1.31 · covers Freenet v0.2.170 ·
+<p class="footer-note">Freenet User Manual rev 1.32 · covers Freenet v0.2.171 ·
 maintained in <code>docs/user-manual/</code> of
 <a href="https://github.com/freenet/freenet-core">freenet-core</a> ·
 online manual: <a href="https://freenet.org/resources/manual/">freenet.org/resources/manual</a></p>
