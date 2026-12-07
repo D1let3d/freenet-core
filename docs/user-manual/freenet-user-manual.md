@@ -7,9 +7,9 @@
 <p class="cover-subtitle">Everything you need to install, use, check, fix, and grow with your Freenet node.</p>
 
 <table class="cover-meta">
-<tr><td>Manual revision</td><td><strong>1.33</strong></td></tr>
-<tr><td>Written against Freenet</td><td><strong>v0.2.172</strong></td></tr>
-<tr><td>Date</td><td><strong>2026-12-06</strong></td></tr>
+<tr><td>Manual revision</td><td><strong>1.34</strong></td></tr>
+<tr><td>Written against Freenet</td><td><strong>v0.2.173</strong></td></tr>
+<tr><td>Date</td><td><strong>2026-12-07</strong></td></tr>
 <tr><td>Source</td><td><code>docs/user-manual/</code> in freenet-core</td></tr>
 </table>
 </div>
@@ -124,13 +124,13 @@ central index.
 
 ## 2. Installing Freenet
 
-### 2.1 System requirements
+### 2.1 System requirements <span class="badge badge-upd">UPDATED</span>
 
 - **OS:** Linux (x86_64/aarch64), macOS, or Windows.
 - **Memory:** 1 GB+ available RAM recommended.
-- **Disk:** by default Freenet sizes its hosted-contract-state budget from
-  available memory — one eighth of it, never more than 1 GiB (configurable, and
-  raising it is how you contribute disk — see §17) — plus logs and caches.
+- **Disk:** since v0.2.173 hosted contract state follows the disk budget: by
+  default half of the disk space available to Freenet, at most 32 GiB
+  (configurable — see §17) — plus logs and caches.
 - **Network:** an ordinary internet connection. Freenet uses UDP (default port
   31337) and works behind most home routers/NAT without configuration.
 
@@ -179,7 +179,7 @@ You can customize it with environment variables before the command:
 > supervisor, a node detects the update, exits… and stays stopped on the old
 > version. Install the service unless you know you want manual control.
 
-### 2.3 Desktop apps: macOS and Windows <span class="badge badge-upd">UPDATED</span>
+### 2.3 Desktop apps: macOS and Windows
 
 **macOS** now has a first-class app: download the DMG from
 <https://freenet.org/>, drag Freenet to Applications, and launch it. The app
@@ -229,7 +229,7 @@ $ freenet --version
 This prints the version plus the exact git commit and build timestamp — you'll
 use it again in the self-check (Part IV).
 
-### 2.6 Docker <span class="badge badge-upd">UPDATED</span>
+### 2.6 Docker
 
 Since v0.2.133 there is an official container image,
 `ghcr.io/freenet/freenet-core`, published for every stable release
@@ -430,6 +430,8 @@ cached copy plus the gateways built into the binary; see §11.4), connects to a
 gateway (over QUIC when the gateway supports it, otherwise UDP; see §8), and joins the network. Within a short time the node acquires peer connections of its
 own and no longer depends on the gateway.
 
+**Faster rejoining after a restart or sleep (since v0.2.173).** On restart your node first reconnects directly to peers it knew before. This now works, and each success is logged at INFO as "Reconnected to cached peer". After sleep, the node drops its old connections and rejoins from scratch, and frees gateway slots held by failed join attempts. A node with no peers that finds gateways blocked this way logs one WARN, "Fully isolated: cleared stale gateway reservations to unblock recovery", which means recovery is working.
+
 **New look (since v0.2.172).** The dashboard and its peer, contract and routing pages now use the Freenet visual style, with the Freenet logo and new fonts (Inter and IBM Plex Mono). The pages follow your system's light or dark setting and are dark if your system has no preference. If you choose light or dark yourself, the dashboard remembers that choice in your browser and uses it instead of the system setting. The colours in the network ring follow the theme, and flagged contracts are now marked by size and shape instead of a glow. The fonts and logo are built into the node and served by it under `/dashboard-assets/`, so the dashboard still loads nothing from the internet. The cards, controls and settings are unchanged.
 
 ## 4. Using Freenet Applications <span class="badge badge-upd">UPDATED</span>
@@ -465,6 +467,14 @@ that looked broken may simply have been mis-reported:
   to a contract are notified when its state is first installed rather than only
   on later changes. An app that seemed to hang on first use should now either
   work or tell you why.
+
+**Clearer app errors and faster recovery from delegate failures (since v0.2.173).**
+
+- Apps that talk to your node in the compact binary (Flatbuffers) format now get a readable error when a request fails. Before, the error reply could be garbled.
+- When a delegate keeps failing, your node briefly refuses further requests to it. It logs `Rejecting delegate request due to repeated failures (retry after backoff)` once per backoff period, and repeats only at debug level. Installing a delegate is tracked separately from using it, so a failed call to a missing delegate no longer stops the app from installing it again. One successful response ends the wait right away.
+- If your node is too busy to accept a contract or delegate request, the app gets a refusal it can retry later. The node logs `Refused a contract-handler event: its admission lane is full`, but only now and then, not once per refusal.
+- If a web app's files cannot be unpacked, your node logs `web archive not unpacked: ...` and remembers that this version is broken. A reload shows the error at once instead of unpacking again. When the app publishes a new version, your node tries again.
+- When a delegate fails or cannot be found, the node logs the ERROR where it happened. The copies at the client and contract layers are now DEBUG, so you should see fewer duplicate ERROR lines. "GET with subscribe=true but no subscription_listener" is no longer a WARN; it is normal for HTTP clients.
 
 **Apps can go fullscreen (v0.2.136).** The sandbox your node runs an app in now
 permits fullscreen, so a Freenet app can fill the screen like any ordinary web
@@ -613,6 +623,8 @@ These requests are accepted only from the same machine. Changing `--ws-api-addre
 
 **A save whose first peer never got it is retried, or reported honestly (since v0.2.168).** When an app saves something, your node hands the data to a first peer. Sometimes that peer never receives it: the send cannot go out, or the connection drops before the peer answers. Older nodes could spend their retries on that dead peer. If the send could not go out at all, they sometimes told the app the save had succeeded when only your node held the data. Since v0.2.168 your node treats such an attempt as undelivered. It tries a different first peer, and the failed try does not use up one of its normal retries. For ordinary (non-chunked) saves, the node will move on to a new first peer this way at most 3 times. A peer that timed out is also skipped on the next try. A timeout alone does not give an extra try, because the peer may have stored the data. A large upload sent in chunks now shares one time budget of at most 10 minutes across all its tries; before, each try could take up to 10 minutes. If no reachable peer is left, the app now gets an error: "PUT was stored locally on this node but could not be propagated to any reachable peer (a re-PUT of the same version will be rejected as not newer)". The data is safe on your node, but nobody else has it yet. Re-saving the same version will be refused as not newer. Let the app save a newer change once your node has peers again (check §7). There is nothing to configure.
 
+**Chunked uploads that fail part-way are retried (since v0.2.173).** A large upload is sent in chunks. The connection to the first peer can stay up while your node gives up sending the chunks, or never hears that they arrived. Before v0.2.173 your node did not notice, and the app could be told the save succeeded when only your node held the data. Now your node waits for the chunked send's outcome, within the same 10-minute budget. If the send was given up or never confirmed, it logs a WARN "PUT relay (loopback): the transport gave up the payload stream to the first hop; ending the attempt as undelivered ..." and tries a different first peer. The peer may in fact hold the data in the unconfirmed case. If no other peer is left, it asks the same peer once more, if that peer is still connected. If that fails too, the app gets the "PUT was stored locally on this node but could not be propagated to any reachable peer" error described above. A send that is only slow on your own uplink is not a failure. If no outcome arrives in time, the attempt waits for a reply or the stall timeout, as before. There is nothing to configure.
+
 **Fewer failed saves when part of the path drops out (since v0.2.168).** A PUT (publishing or saving contract data) passes from peer to peer, and peers along the way may keep a copy. Before v0.2.168, suppose a peer had stored the copy and then could not reach the next peer: the send failed, that peer disconnected, or no reply came before the operation timeout. The PUT was then usually reported as failed, often only after the full timeout, even though the data was already stored on the network. Since v0.2.168 a peer that stored the copy reports the PUT as successful in that case, and also when the next peer answers "peer overloaded". A real rejection from further along, such as an invalid state, is still normally passed back to the app as an error. A peer that did not store a copy still passes the failure back. Nothing to configure.
 
 **Uploads that depend on other contracts (since v0.2.169).** Some contracts can only be checked against the state of another, "related" contract. Since v0.2.169, when an app on your node uploads such a contract, your node looks up the related contract in its own store. If it is not there, your node fetches it from the network itself. It no longer trusts a copy supplied with the request. Fetches started by your own apps get reserved capacity. Fetches caused by other peers, or with no known source, are capped, so peers cannot make your node fetch without limit. If another peer relays such an upload through your node and the related contract is missing, your node passes the upload on without storing a copy. There is nothing to configure. At info level you may sometimes see "related-fetch decision count" log lines. They are routine and are logged only when a count reaches a power of two.
@@ -663,7 +675,7 @@ The node still sets the limits:
 
 There is nothing to configure. To stop this, revoke the app's grant on `/permission/apps`. If your log shows a line starting "Dropped an inter-delegate message", the node skipped one message. Usually this is because the other delegate was busy or unavailable at that moment. It is not a sign that something is broken.
 
-### 4.2 Opening `freenet:` links
+### 4.2 Opening `freenet:` links <span class="badge badge-upd">UPDATED</span>
 
 From **v0.2.140**, a Freenet app can be shared as a link. The *Open in Freenet*
 button on <https://freenet.org/open> produces one of the form
@@ -711,6 +723,8 @@ that is the contract id, which is case-sensitive.
 **If your node is still connecting.** Right after the node starts, it needs a moment to join the network. If you open an app link during that time, you see a *Connecting to Freenet...* page. Since **v0.2.145**, that page stays on the app's address and tries again every few seconds for up to two minutes. The app opens by itself once the node has joined, with the link exactly as it was shared, including any parameters and `#…` part. Earlier versions sent you to the dashboard after three seconds, so you lost the link and had to open it again. If the node still hasn't connected after two minutes, you are taken to the dashboard, where you can check its status. While the page waits, your address bar may briefly show an extra `_freload=…` parameter. Freenet uses it to limit how long the retries run. It is removed once the app loads, and the app never sees it. (Retrying needs JavaScript. With JavaScript turned off, you still go to the dashboard.)
 
 **Live updates right after startup.** An app you open while your node is still joining the network follows its contracts through the gateway your node first connected to. That gateway can answer your node, but it can't pass on later changes to it. Before **v0.2.146**, such an app could load normally and then show no new messages or changes for several minutes (up to about six), until the node's regular renewal happened. Since **v0.2.146**, your node remembers which subscriptions it made this way. As soon as it has a proper connection to the network, it renews them through that connection. If that doesn't work, it tries again every two minutes until it does. There is nothing to configure. If an app opened right after a restart seems frozen, wait a minute or two before you reload it.
+
+**Cached pages open while the node is still joining (since v0.2.173).** If your node already has a complete stored copy of a contract, a web app opened through `http://127.0.0.1:7509/` gets that copy right away, even before the node has joined the network. The log shows INFO "Serving locally cached contract state before network join". Before v0.2.173 this worked only for plain lookups, and a page that also asked to follow the contract failed until the join finished. Contracts your node has never stored, or stored without the code a request asks for, still wait for the join.
 
 <div class="page-break"></div>
 
@@ -787,8 +801,8 @@ Every option can be given as a CLI flag or an environment variable:
 | `--network-port` | `31337` | UDP port for peer-to-peer traffic. |
 | `--address` | `::` (dual-stack) | Bind address for the network listener. |
 | `--log-level` (`LOG_LEVEL`) | `info` | `error`, `warn`, `info`, `debug`, `trace`. |
-| `--max-hosting-storage` | **RAM ÷ 8**, clamped 128 MiB–1 GiB | Budget for hosted contract **disk** state; least-valuable contracts are evicted beyond this (§17). Not a flat 1 GiB — 1 GiB is the *cap*. |
-| `--hosting-mem-share` (`HOSTING_MEM_SHARE`) | `0.125` (⅛) | Share of the node's **memory limit** (at most 512 MiB on an ordinary peer since v0.2.172) that hosted contracts may hold in **RAM** — the RAM counterpart of `--max-hosting-storage` (§17). Never below 64 MiB; above `0.5` draws a startup warning. |
+| `--max-hosting-storage` | follows the disk budget (since v0.2.173) | Optional cap on contract state kept on disk. If you leave it unset, state may use the disk budget minus what WASM code and the compile cache take, with a 16 MiB floor. The disk budget is the smaller of `--hosting-disk-pct` (default 0.5) of the disk space available to Freenet (Freenet's own usage plus free space on the data-dir mount) and `--max-hosting-disk` (default 32 GiB). Set this only to hold state below that. Before v0.2.173 the default was RAM ÷ 8, clamped 128 MiB–1 GiB (§17). |
+| `--hosting-mem-share` (`HOSTING_MEM_SHARE`) | ignored since v0.2.173 | Deprecated and hidden. Hosting RAM is always one eighth of the machine's RAM or cgroup / `MemoryMax` limit (never the desktop 512 MiB limit), at least 64 MiB. A value other than the default makes the node log a WARN at startup: "--hosting-mem-share is deprecated and ignored (#6636); resident hosting memory ceiling is sized automatically at 1/8 of the host/cgroup memory limit". Remove it from your config and service files; it will be removed in a later release. |
 | `--max-blocking-threads` | 2×CPU (4–32) | Threads for blocking work such as WASM execution. Since v0.2.172 an ordinary peer also runs at most 4 async worker threads (§17). |
 | `--telemetry-enabled` (`FREENET_TELEMETRY_ENABLED`) | on during alpha | Sends operation timing and network topology to the project's dashboard. Contract content is never included. |
 | `--telemetry-endpoint` (`FREENET_TELEMETRY_ENDPOINT`) | `http://telemetry.freenet.org:4318` | Where that telemetry goes (see the note below). |
@@ -812,6 +826,8 @@ Every option can be given as a CLI flag or an environment variable:
 **Telemetry uploads are compressed (since v0.2.168).** With `telemetry-enabled` on, the node now gzip-compresses each batch it sends to the telemetry endpoint and sends it with the header `Content-Encoding: gzip`, so uploads use much less bandwidth. The node also no longer sends two kinds of event the project's collector was already throwing away: `ignored` and `transfer_started`. These are now dropped on the node before they are queued, so they no longer count against the node's telemetry rate limit and cannot crowd out events that matter. The dashboard shows the same data as before, and there is nothing to configure. If you set `telemetry-endpoint` to a receiver of your own, it must accept gzip-encoded OTLP/HTTP JSON. The standard OpenTelemetry Collector does. This change does not affect your own OpenTelemetry export (`otel-telemetry-enabled`).
 
 **Telemetry names your node by its public address once known (since v0.2.169).** With `telemetry-enabled` on (the default during alpha), the telemetry events your node sends to the project dashboard are labelled with your node's peer id: its public key plus an address. Before v0.2.169, some recurring events built that label once at startup: the per-minute message-mix rollups, the RTT and reference-ping reports, and the join-version report. On an ordinary (non-gateway) node the label then held the listening address, usually `0.0.0.0:<port>`, for the whole run. Since v0.2.169 these events read the label each time they are sent. They use the external address your node has learned, as its other telemetry events already did, and if that address changes the label follows. Events sent before the node learns its address still show the listening address. This includes the one-time startup events `auto_update_state` and `quic_breaker_start`. Contract content is never included. There is nothing to configure. To send none of this, set `telemetry-enabled = false`.
+
+**Large QUIC transfers are reported in more detail (since v0.2.173).** With `telemetry-enabled` on, a QUIC transfer of 256 KiB or more is now reported as `transfer_completed_large` instead of `transfer_completed`, with extra figures about that hop from your side (round-trip times; on the sending side congestion, loss and bandwidth-limit holds; flow-control block counts on both sides). A failed one stays `transfer_failed`, now with the same figures and `fell_back_to_udp`. Contract content is never included; if you run your own `telemetry-endpoint` receiver, expect the new event name.
 
 **Capping your node's upload (since v0.2.148).** If you set `total-bandwidth-limit` (in bytes per second, in `config.toml` or as `--total-bandwidth-limit`), it is now a true limit on everything your node sends: app data, handshakes, acknowledgements, keepalives and resends, across all connections together. Before v0.2.148 it only set the speed for each connection, so the node as a whole could send more than you asked for, especially with many peers or a high `min-bandwidth-per-connection`. Now `min-bandwidth-per-connection` is a floor inside the total. It never takes you over the limit, and if you set it higher than the total it is lowered to match. The limit holds on average, so short bursts can go over it. The **Data Transfer** chart's upload rate should settle at or below your limit. A value of 0 means no limit (since v0.2.156): there is no node-wide cap and no per-connection share, and `bandwidth-limit` applies if you set it. Since v0.2.172, leaving it unset no longer means no limit on an ordinary peer (see the 1 MB/s default below). Before v0.2.156, a total of 0 still held each UDP connection to about 1 MB/s and made the node ignore `bandwidth-limit`. When the limit is on, the log says so at startup (`Node-wide egress cap active ...`). It also warns you if the limit is too low for the number of connections your node allows. Since v0.2.169 you can also set this limit from the dashboard (§3).
 
@@ -852,6 +868,8 @@ To keep your data on UDP, set `quic-data-percent = 0` (or `transport-quic = "sha
 **Native QUIC connections count toward `quic-max-paths` (since v0.2.171).** A QUIC-native connection now takes a slot from the same `quic-max-paths` limit as upgraded paths and gateway joiners. Before, a native connection could open whenever `transport-quic` was `prefer`, even with `quic-max-paths = 0`, while the crash breaker was keeping QUIC off, or when the path limit was full. Now a node uses native QUIC only when `transport-quic` is `prefer`, `quic-max-paths` is above 0, the crash breaker is not keeping QUIC off, and a path slot is free. There is nothing new to configure.
 
 **Busy gateways no longer stall on new connections (since v0.2.171).** Before v0.2.171, a gateway whose inbound-connection queue was full could stop reading all UDP and QUIC traffic until the queue drained. Now it drops only the new handshake and logs at WARN "Inbound connection notifier queue full; dropping completed gateway handshake". The joining peer tries again. An occasional line under heavy join load is harmless. If it appears all the time, the node is overloaded. Also since v0.2.171, a streamed message on a native QUIC connection is retried up to two times when the peer has not yet allowed another stream. Before, it was dropped.
+
+**QUIC stall messages (since v0.2.173).** When a QUIC path stops delivering, the node logs "QUIC path: the peer stopped delivering on this path (see the stall reason); closing the path and falling back to UDP", or, with no UDP session, "QUIC path (no UDP fallback): the peer stopped delivering on this path (see the stall reason); closing the path". The second means the connection does not fall back to UDP.
 
 **QUIC memory counts toward the connection limit (since v0.2.157).** When your node can send data over QUIC (`prefer` with a data share above 0, from `quic-data-percent` or the release's ramp, and `quic-max-paths` not 0), QUIC's memory is counted in the node's total and it lowers its connection limit so that QUIC uses at most an eighth of the machine's memory: roughly 48 connections at 1 GiB of RAM, 80 at 2 GiB, 161 at 4 GiB and 323 at 8 GiB, so the default `max-number-of-connections` (64 on peers since v0.2.169, 200 on gateways) is lowered on peers with less than roughly 1.3 GiB of memory and on gateways with less than about 5 GiB. It is never lowered below `min-number-of-connections`, `quic-max-paths` follows the lowered limit, and `config.toml` is not changed. The node logs this once at startup: at INFO ("Connection limit lowered from ... (the default value) to N for QUIC memory on this host") for the default, or as a warning ("max-number-of-connections X is more than QUIC's memory fits on this host (M MiB); running with N") for a value you set. Only a node with `quic-data-percent = 0`, `transport-quic = "shadow"` or `quic-max-paths = 0` keeps its full limit. The "Connection limit lowered" line appears only when you left `max-number-of-connections` at its default.
 
@@ -1047,7 +1065,7 @@ The self-check is designed so that **every failing step points at a fix**:
 - Anything you can't classify → generate a diagnostic report (§10) and ask for
   help (§12).
 
-## 10. Diagnostic Reports <span class="badge badge-upd">UPDATED</span>
+## 10. Diagnostic Reports
 
 When you need help — or want a snapshot of node health for your own records —
 generate a diagnostic report:
@@ -1208,8 +1226,9 @@ raise the hard limit for the service (systemd: `LimitNOFILE=`), then restart.
 
 ### 11.6 Disk usage growing <span class="badge badge-upd">UPDATED</span>
 
-Hosted contract state is bounded (default 1 GiB; overall disk budget is
-additionally capped — §17) and evicted least-valuable-first. Since v0.2.130,
+Hosted contract state is bounded by the disk budget (by default half the
+disk space available to Freenet, at most 32 GiB, since v0.2.173 — §17) and
+evicted least-valuable-first. Since v0.2.130,
 **logs are bounded too**: the node prunes its own log directory to a 512 MiB
 budget in the background, overridable with the `FREENET_LOG_DIR_MAX_BYTES`
 environment variable (shrink it on a quiet peer to hand back disk, or widen it
@@ -1234,9 +1253,11 @@ charged against the disk budget yet, so a budget alone does not bound them.
 
 **Rejected uploads no longer leave disk behind (since v0.2.168).** When your node turns down a contract it was not already hosting (it fails validation, its state is invalid, it would go over the disk budget, or writing or upserting its state fails), the node now removes what it had stored for that contract. That means the contract's WASM code file, any partly written state, the size already charged to the disk budget, and any initialization left unfinished. Before v0.2.168, some of these failures could leave the code file in the contracts directory and keep its size in the "Disk used" figure. On a node that saw many bad uploads, "Disk used" could creep up for no visible reason. Code that another contract you already host also uses is kept, and a contract you already host is never removed because a storage read was inconclusive. If an unfinished initialization is failed, the node logs a WARN naming the contract and how many queued operations were dropped. If the cleanup itself fails, it logs a WARN naming the contract. Nothing needs configuring. Updating stops the leak, and space already leaked before the update is not reclaimed by this fix.
 
-**Unused contracts are dropped after a week (since v0.2.169; changed in v0.2.172).** Your node no longer keeps every contract it has passed on or cached until its disk budget fills. Once a minute it looks for contracts that nobody subscribes to, on your node or through it, and that nothing has read, written or subscribed to for 7 days. Opening a contract in an app on your machine counts as use. Your node deletes such a contract only if at least 2 peers that sit closer to it on the ring say they hold it. Those peers must keep saying so for 6 minutes in a row, and each must have been connected to your node without a break for at least 6 hours. The holders closest to the contract keep it, so it stays available on the network, and your node can fetch it again if an app later asks for it. Nothing is dropped this way in the first 15 minutes after the node starts. Because a peer needs 6 hours of connection to count, in practice nothing is dropped for about 6 hours after a restart. At most 64 contracts are dropped per minute. Your node saves when each contract was last used, so a restart does not reset the 7-day clock. The dashboard's hosting card shows an "Idle-TTL evictions" counter with the number of contracts dropped this way. There is nothing to configure, and the budget-based eviction above still applies as before.
+**One hosting decision instead of several (since v0.2.173).** Your node used to drop hosted contracts through separate rules: a disk-budget LRU, a memory-pressure trim, a 7-day idle drop, and a cost-pressure "governance" ban with quarantine. Since v0.2.173 it makes one combined decision. That decision weighs five limits: disk, hosting RAM, update CPU, outgoing update bandwidth, and update message rate. While none of these limits is tight, nothing is evicted. When one is tight, contracts nobody subscribes to go first. Contracts that other peers subscribe to through you go next. Contracts that an app on your own machine subscribes to go last. A contract that is only passing through can push out only an unsubscribed one. The dashboard's governance view has been removed.
 
-In v0.2.169 to v0.2.171 the idle limit was 24 hours, and a closer peer counted no matter how recently it had connected. A site or app that nobody used over a weekend could then be dropped from relaying nodes, and short-lived peers such as laptops could make always-on servers and gateways delete their copies. Since v0.2.172, a node that mostly relays will see its hosted-contract count and "Disk used" fall more slowly than they did after v0.2.169. That is expected.
+Until v0.2.172, unused contracts were dropped after 7 days once enough closer peers held them. Since v0.2.173 this separate rule is gone. Idle, unsubscribed contracts are the first to go when a limit is tight, and are kept while there is room. Because state now follows the disk budget instead of a 1 GiB default, expect "Disk used" to grow after updating (§17).
+
+**One log line per eviction (since v0.2.173).** Each time your node evicts a hosted contract, it writes an INFO line "hosting_eviction_event" under the log target `freenet::hosting::eviction`. The line gives the reason, the contract's ring distance, its age in seconds, its state size in bytes, how often your own apps and other peers read it, and how many local and downstream subscribers it had. It names the contract only by a 4-byte key prefix. Many of these lines in a busy period usually mean a limit is full and eviction is working. To hide them, filter out that log target. Separately, a node that is only relaying a PUT while its hosting is full of subscribed contracts may forward it without keeping a copy; if that forward fails, it reports a retryable failure.
 
 **Damaged event log and failed app requests (since v0.2.170).** If the end of an event-log segment is corrupt or partly written, the node logs the WARN "corrupt or partial record detected at end of segment; truncating to last complete record" and carries on. If it cannot open a new segment, for example because the disk is full, it logs the ERROR "Failed rotating event log segment: ..." and keeps writing to the current file instead of crashing. Free up the disk if it is full. Separately, an app request that fails before its operation starts ("operation aborted before starting; retry request") is now released first, so a retry is handled as a new request instead of getting the same stale error.
 
@@ -1275,6 +1296,8 @@ arrive.
 
 **Apps refused for size (since v0.2.161; limits raised and reasons shown since v0.2.162; entry limit raised in v0.2.172).** Your node puts size limits on the web apps it unpacks. It refuses an app whose archive is over 100 MiB compressed, unpacks to more than 256 MiB, contains a single file over 128 MiB, or holds more than 16384 files and folders. Before v0.2.172 the last limit was 4096. Some real sites have just over 4096, and nodes running v0.2.162 to v0.2.171 refused them with "the website has more than 4096 files and folders". If a site failed that way, update your node and reload. If the archive leaves out a folder that a file needs, your node creates that folder, and it counts toward the 16384 too. Since v0.2.172 the node also refuses any path more than 64 levels deep and any single path longer than 4096 bytes. The 100 MiB limit is unchanged. v0.2.161 used 48 MiB unpacked and 32 MiB per file, which refused some real media-heavy sites; if such a site would not load on v0.2.161, update. The node also refuses symbolic links, hard links, devices and other special entries, and any path that points outside the website. Only ordinary files and folders are allowed. When an app is refused, the node removes anything it had already unpacked. Separately, a JavaScript or HTML page larger than 16 MiB is not served: that request gets an error instead. These limits protect your disk and memory from a malicious app built to expand enormously. They cannot be changed. Since v0.2.162 the node keeps up to 512 MiB of unpacked apps on disk and unpacks at most 4 apps at a time. Another app opened while 4 are unpacking waits its turn instead of failing. Since v0.2.162 a refused app also tells you why. The browser shows an error that starts "failed unpacking contract: <key>:" followed by the reason. The node log shows the same reason after "web archive not unpacked:". Typical reasons are "the website unpacks to at least …, over this node's … limit for one website", "the website's file … is …, over this node's … limit for one file", "the website has more than 16384 files and folders", "… more than 64 levels deep, over this node's limit for one website", "… 4096 byte limit for one path" and "a website may hold only regular files and folders". Sizes are given in MiB, or in bytes when the size and the limit would round to the same MiB figure. A file found too large while a page is being served is still reported in bytes ("web archive entry … is … bytes, over the … byte limit"). A page over 16 MiB that is not served still logs bytes ("is larger than the … byte limit for rewritten pages"). Before v0.2.162 the browser showed only "failed unpacking contract: <key>". If the error has no reason after the key, the problem is on your machine (for example a full disk), not in the app; check the node log. If it does give a reason, waiting or reloading will not fix it. The app's publisher has to make the site smaller, usually by hosting large video, audio or images elsewhere and linking to them. For publishers: since v0.2.162 `fdev` warns when a website is over 10 MiB after compression and lists its three largest files. Its error for a site over the 50 MiB limit lists them too. Since v0.2.172 `fdev website publish` checks your site against the node limits before publishing. It refuses a site with more than 16384 files and folders ("<dir> has N files and folders (counting <dir> itself); Freenet nodes refuse …", suggesting you split it into several websites or combine small files). It also refuses links and other special entries, a path longer than 4096 bytes or more than 64 levels deep, a site over 256 MiB unpacked, and any single file over 128 MiB. It warns, but still publishes, when a site has more than 4096 files and folders, because nodes older than v0.2.172 refuse such a site until they update.
 
+**Large apps load on first open (since v0.2.173).** The first time you open an app, your node fetches it from the network. Before v0.2.173 each browser request started its own fetch and gave up after 30 seconds, so a large app could never finish, and every reload started over. Now all requests for the same app share one download. It keeps going while data arrives, and gives up only after 30 seconds with no data or 10 minutes in total. One browser request waits up to 2 minutes. If the app is not ready by then, the browser gets the node's "try again" page and the download continues; reload to pick it up. Your node shares at most 64 such downloads at once. Past that, a request downloads on its own and stops when its 2-minute wait ends, so a reload starts over. There is nothing to configure. At debug level you may see "contract fetch already in flight; attaching to it". At info level, "shared contract fetches at capacity; fetching without sharing" means many apps are opening at once.
+
 **App signature size (since v0.2.172).** Every web app carries a small metadata section that holds its signature. Since v0.2.172 your node accepts up to 64 KiB (65,536 bytes) of it. Before v0.2.172 the limit was 1 KB (1,024 bytes). That is too small for post-quantum signatures, which are several kilobytes each, so an older node refuses to load an app signed that way, with the error "Exceeded metadata size of 1kB: <N> bytes". If you see that message, update your node. Since v0.2.172 an app over the new limit is still refused, with "Exceeded metadata size limit of 65536 bytes: <N> bytes". Only the publisher can fix that. The limit cannot be changed. For publishers: since v0.2.172 packing a site refuses metadata over 64 KiB, so you find out before you publish.
 
 **Seeing which peers a failed fetch asked (since v0.2.167).** When an app on your machine asks for a contract and your node gives up and answers "not found", the node now writes one INFO line: "GET client: NotFound, first hops tried". The line lists each attempt, up to 8, in the form `address@location(d=distance):outcome`. `distance` is how far that peer is from the contract on the ring. `outcome` is `not_found` if the peer answered that it did not have the contract, or `no_reply` if the peer timed out, the connection dropped or the send failed. `?` marks a value the node does not know. Attempts past the first 8 are shown as `, +N more`, and `hops_tried` gives the total. The line also shows the contract (`instance_id`) and its location (`key_loc`), your node's location (`own_loc`), the reason the search stopped (`cause`), and `suppressed_since_last`, the number of these lines skipped since the last one written. To keep the log small, the node writes at most 5 of these lines in a row, then at most one every 20 seconds. Fetches your node makes for its own internal work are not logged. Before v0.2.167 this list of peers was only logged at debug level. You will see these lines at the default `info` log level, and there is nothing to configure. They include other peers' IP addresses, so keep that in mind before you share your log. If every attempt shows `no_reply`, your node is probably having trouble reaching the network, so run the health check (§7). If they show `not_found`, the contract has probably not reached the network yet, or nobody is hosting it.
@@ -1293,7 +1316,7 @@ Since v0.2.146 your node tells the browser never to store an app's pages (`Cache
 
 If an app still looks partly old after a reload, the cause is most likely its scripts, styles or images. This change does not cover those, so your browser may still use a copy it saved earlier. Apps that give each new build's files new names are not affected. If you see this, do a hard reload (Ctrl+Shift+R, or Cmd+Shift+R on macOS) or clear the site's cached data for your node's address. If the page itself is still old after a normal reload, your node may not have received the update yet. Wait a moment and reload again.
 
-### 11.9 Changes you make in an app don't reach other people <span class="badge badge-upd">UPDATED</span>
+### 11.9 Changes you make in an app don't reach other people
 
 When you change something in an app, such as posting a message, your node applies it and sends it on to peers that follow that app's contract. Before v0.2.157, a change the node decided not to send, or failed to send, showed up only in debug-level log lines that release builds leave out. Since v0.2.157 the node counts what happened to each change and, once a minute when there was any activity, logs an INFO line `update_propagation_summary`, then an `update_propagation_summary contract detail` line for each of the 8 busiest contracts and one `update_propagation_summary …and N other contract(s)` line for the rest:
 
@@ -1343,7 +1366,7 @@ A single minute with targets but no sends is not a fault: the node can hold a se
 
 # Part VI — Upgrading
 
-## 13. How Auto-Update Works <span class="badge badge-upd">UPDATED</span>
+## 13. How Auto-Update Works
 
 > **Staying current is no longer optional** (v0.2.133). Freenet ships releases
 > frequently — sometimes several a day — and peers are expected to converge on
@@ -1549,7 +1572,7 @@ same page.
 
 # Part VII — Advancing: Power Use
 
-## 16. Secrets: Protecting Your Keys and Private Data <span class="badge badge-upd">UPDATED</span>
+## 16. Secrets: Protecting Your Keys and Private Data
 
 Delegates keep your private data (identity keys, chat-room keys, credentials)
 **encrypted at rest** on your node. The design in one paragraph: every secret is
@@ -1622,9 +1645,11 @@ Your node hosts a share of the network's contract state. Three dials bound it:
 
 | Dial | Default | Notes |
 |---|---|---|
-| `--max-hosting-storage` | **memory ÷ 8**, clamped 128 MiB–1 GiB | Budget on tracked contract state **kept on disk** (only memory-bounded caches of it live in RAM); beyond it, least-valuable contracts are evicted and their disk reclaimed. |
+| `--max-hosting-storage` | follows the disk budget (since v0.2.173) | Optional cap on contract state **kept on disk**. Unset, state may use the disk budget minus WASM code and the compile cache (16 MiB floor). Set it only to hold state lower. Before v0.2.173 the default was memory ÷ 8, clamped 128 MiB–1 GiB. |
 | `--hosting-disk-pct` | 0.5 | Fraction of the disk capacity available to Freenet used to size the aggregate disk budget. The effective budget is the **minimum** of the two budgets. |
-| `--max-hosting-disk` | 32 GiB | Hard cap on the disk budget regardless of disk size. |
+| `--max-hosting-disk` | 32 GiB | Hard cap on the disk budget regardless of disk size. Since v0.2.173, raising it raises state storage too. |
+
+**Your node may use more disk after updating to v0.2.173.** Contract state is no longer capped at 1 GiB by default. It can grow up to the disk budget: by default half of the disk space available to Freenet, at most 32 GiB. On upgrade, a saved `max-hosting-storage` equal to the old 1 GiB default, the new 32 GiB default, or your `--max-hosting-disk` is dropped automatically. Any other value you set is kept. To keep the old footprint, set `--max-hosting-storage 1073741824`, or lower `--max-hosting-disk` or `--hosting-disk-pct`. Eviction now follows one combined decision across disk, RAM, CPU, bandwidth and message rate (§11.6).
 
 Other useful dials:
 
@@ -1637,12 +1662,12 @@ Other useful dials:
 
 **Ordinary peers use a small memory footprint (since v0.2.172).** A node started without `--is-gateway` and without `--hosted-mode` (a normal desktop or laptop peer) now sizes itself as if it had at most 512 MiB of RAM, however much the machine has. It also uses at most 2 contract executors and at most 4 async worker threads. In practice:
 
-- `--hosting-mem-share` is a share of 512 MiB, so the default 0.125 gives the 64 MiB floor.
+- Hosting is not covered by the 512 MiB limit (since v0.2.173). On v0.2.172 an ordinary peer had only 64 MiB of RAM for hosted contracts, evicted most of them, and served less to the network. Now every node gets one eighth of the machine's real RAM, or of its cgroup / systemd `MemoryMax` if smaller, for hosted contracts. The minimum is 64 MiB; if the node cannot read its limit, it assumes 1 GiB. A 16 GiB laptop gets about 2 GiB. If your peer hosted very little on v0.2.172, update.
 - The default `--module-cache-budget-bytes` is 64 MiB.
-- The node's other internal caches (delegate, contract-interest and outbound-transfer) are sized from 512 MiB too.
+- The node's other internal caches (module, delegate, contract-interest and outbound-transfer) are still sized from 512 MiB.
 - QUIC sizes its buffers as if the machine had at most 2 GiB, which allows about 80 connections. That is still above the peer default of 64.
 
-On a machine with less RAM, or a smaller cgroup / systemd `MemoryMax`, the smaller figure still applies. Gateways and nodes run with `--hosted-mode` keep scaling with the machine's full RAM and CPU count, as before. There is no switch to turn this off. If a busy peer needs more, set `--module-cache-budget-bytes` or `--hosting-mem-share` yourself, or set `FREENET_RUNTIME_POOL_SIZE` for more executors. Values you pass explicitly are honoured.
+On a machine with less RAM, or a smaller cgroup / systemd `MemoryMax`, the smaller figure still applies. Gateways and nodes run with `--hosted-mode` keep scaling with the machine's full RAM and CPU count, as before. There is no switch to turn this off. If a busy peer needs more, set `--module-cache-budget-bytes` yourself, or set `FREENET_RUNTIME_POOL_SIZE` for more executors. Values you pass explicitly are honoured.
 
 At startup the INFO line "Tokio runtime configured with bounded thread pools" shows `desktop_profile=true` on such a peer.
 
@@ -1663,57 +1688,37 @@ bounds the compiled-WASM cache by actual disk headroom as well as RAM.
 > estimate of 1 MiB per contract**. Only from v0.2.141 does the node count what
 > hosted contracts actually hold in memory.
 
-**The RAM side has its own dial: `--hosting-mem-share` (v0.2.141).** Hosting
-costs memory as well as disk — mostly the summaries neighbouring peers send so
-your node can keep each hosted contract current. Two things changed in
-v0.2.141:
-
-- **It is measured, not estimated.** The node now counts those bytes,
-  including storing summaries that several neighbours send identically only
-  once, instead of assuming 1 MiB for every contract. A node holding many small
-  contracts was previously charged far more than they cost.
-- **The budget is a share of the node's memory limit.** That limit is physical
-  RAM, or a smaller cgroup / systemd `MemoryMax` limit when one applies — so a
-  container or a capped service is sized against what it is actually allowed.
-  The default share is **⅛ (`0.125`)**, never below 64 MiB. Past the budget, the
-  node stops hosting its least-demanded contracts.
-
-The two dials are independent: `--max-hosting-storage` bounds state **on disk**,
-`--hosting-mem-share` bounds what hosting holds **in RAM**, and either one can
-be the limit that binds first. Raise `--hosting-mem-share` on a machine with
-memory to spare. The node warns at startup above `0.5`, because the node's other
-caches already take about a quarter of the memory limit and the runtime needs
-about a tenth; above one half there is little left for anything else.
+**Hosting RAM is measured and sized automatically.** Hosting costs memory as
+well as disk — mostly the summaries neighbouring peers send so your node can
+keep each hosted contract current. Since v0.2.141 the node counts those bytes
+instead of assuming 1 MiB per contract. The budget is one eighth of the node's
+memory limit (physical RAM, or a smaller cgroup / systemd `MemoryMax`), never
+below 64 MiB. From v0.2.141 to v0.2.172 the `--hosting-mem-share` option set
+that share; since v0.2.173 it is ignored and logs a WARN (§6.2).
 
 **Two corrections landed in v0.2.136, and earlier revisions of this manual had
 both of them wrong.**
 
-*First, the default is not a flat 1 GiB.* It is one eighth of the memory
-available to the node — system RAM, or the cgroup limit if that is lower —
-clamped to between 128 MiB and 1 GiB. 1 GiB is the ceiling, not the starting
-point, so a small VPS starts well below it.
+*First, the default was not a flat 1 GiB.* From v0.2.136 to v0.2.172 it was
+one eighth of the memory available to the node, clamped to between 128 MiB and
+1 GiB. Since v0.2.173 it follows the disk budget instead (above).
 
 *Second, this dial governs **disk**, not RAM.* Contract state is kept on disk;
 only bounded caches of it are held in memory. Calling it a "RAM-style budget",
 as this manual did through revision 1.3, misdescribed what you are actually
 contributing.
 
-**`--max-hosting-storage` is how you contribute disk to the network — and there
-is a rule for raising it.** Keep it a few GiB *below* your disk budget. That
-budget is the smaller of `--hosting-disk-pct` of the space available to Freenet
-and `--max-hosting-disk`, and it counts WASM code and the compile cache (up to
-about 512 MiB) as well as state. The gap is the headroom those need. **If you
-set it too close to the disk budget, the node stops accepting new contracts and
-state growth instead of evicting to make room** — the opposite of what you
-intended by raising it.
+**How you contribute disk to the network.** Since v0.2.173 you do not need
+to set `--max-hosting-storage`. State may use the disk budget minus what WASM
+code and the compile cache (up to about 512 MiB) take, so the headroom is
+built in. To give more, raise `--hosting-disk-pct` or `--max-hosting-disk`. To
+give less, lower them or set `--max-hosting-storage`.
 
 Worked example: with 40 GiB available to Freenet and default settings, the disk
-budget is min(0.5 × 40 GiB, 32 GiB) = 20 GiB, so set `--max-hosting-storage` to
-about **17 GiB**. On a larger disk the 32 GiB cap binds unless you raise
-`--max-hosting-disk` too. Leave more headroom if your node hosts many contracts
-with distinct code, since WASM grows with those. Raising this dial does not make
-your node take on more contracts than its memory can hold — that ceiling is
-`--hosting-mem-share`, above.
+budget is min(0.5 × 40 GiB, 32 GiB) = 20 GiB, and contract state may use about
+19.5 GiB of it. On a larger disk the 32 GiB cap binds unless you raise
+`--max-hosting-disk`. More disk does not make your node hold more contracts
+than its memory can: that ceiling is the hosting RAM share, above.
 
 **Since v0.2.161, `--max-hosting-storage` holds as a disk bound.** In earlier releases, three things could push the disk your node used for contract state past the budget:
 
@@ -1992,7 +1997,7 @@ service but keep the binary (e.g. switching to hand-run mode), use
 
 # Appendices
 
-## Appendix A — CLI Quick Reference <span class="badge badge-upd">UPDATED</span>
+## Appendix A — CLI Quick Reference
 
 | Command | One-liner |
 |---|---|
@@ -2066,6 +2071,7 @@ the *current* revision are additionally badged inline throughout the text.
 
 | Manual rev | Date | Freenet version | What changed |
 |---|---|---|---|
+| **1.34** | 2026-12-07 | 0.2.173 | One hosting decision across five limits replaces the old eviction rules; `--max-hosting-storage` now follows the disk budget (up to 32 GiB, so disk use can grow after upgrading); `--hosting-mem-share` ignored; desktop hosting RAM sized from host RAM; large apps load on first open; failed chunked uploads retried |
 | **1.33** | 2026-12-06 | 0.2.172 | Regular peers now cap uploads at 1 MB/s by default (set 0 or choose Unlimited to remove it); updates trust the OS certificate store; post-quantum release signatures and QUIC key exchange; minimum compatible version raised to v0.2.157; web apps on custom domains and a busy page for full hosted nodes; KEK-mismatch detection and new `freenet secrets` commands; web archives up to 16,384 entries; idle contracts kept 7 days; desktop memory profile. |
 | **1.32** | 2026-12-02 | 0.2.171 | Release signatures are mandatory in the updater, the installers and the Docker build (installers without OpenSSL 3 still skip the cryptographic check); native QUIC joins follow the gateway restart ramp and the 10-minute pause applies only after a UDP fallback; quic-max-paths now limits native connections; per-contract broadcast byte budget. |
 | **1.31** | 2026-12-01 | 0.2.170 | Running a newer freenet.exe upgrades the installed Windows copy; atomic Unix binary swap and locked-backup fallback on Windows; contract code is not re-sent to peers that have it; Plumtree trims duplicate UPDATE fan-out; dashboard framing blocked and slow apps disconnected; damaged event logs and aborted requests handled; hosted per-user tracking capped. |
@@ -2101,8 +2107,23 @@ the *current* revision are additionally badged inline throughout the text.
 | **1.1** | 2026-09-05 | 0.2.133 | First living revision: Docker install, macOS app, version-floor warning, bounded logs, memory-aware budgets, dashboard growth, `fdev verify-merge`, backup guidance. Full delta ledger below. |
 | **1.0** | 2026-08-25 | 0.2.123 | Initial full manual: concepts, install, operations, ten-step self-check, troubleshooting, auto-update & rollback, secrets, tuning, developer intro, appendices. |
 
-**Revision 1.33 delta ledger** (every badge in *this* edition traces to a row
+**Revision 1.34 delta ledger** (every badge in *this* edition traces to a row
 here; "driver" names the upstream release or marks the change as editorial):
+
+| Section | Badge | Change | Driver |
+|---|---|---|---|
+| §2.1 System requirements | UPDATED | Hosted state follows the disk budget (up to 32 GiB), not one eighth of RAM | v0.2.173 |
+| §3 Dashboard | UPDATED | Faster rejoin after restart or sleep; governance view removed | v0.2.173 |
+| §4 Using applications | UPDATED | Readable Flatbuffers errors, delegate backoff, admission-lane refusals; fewer duplicate delegate ERROR lines | v0.2.173 |
+| §4.1 Background permission (relay/PUT notes) | UPDATED | Failed chunked uploads retried on another first peer instead of a false success | v0.2.173 |
+| §4.2 freenet: links | UPDATED | Complete cached copies served before the node joins | v0.2.173 |
+| §6.2 Options | UPDATED | `--max-hosting-storage` follows the disk budget; `--hosting-mem-share` deprecated and ignored (WARN); large-transfer telemetry; QUIC stall messages | v0.2.173 |
+| §11.6 Disk usage growing | UPDATED | One five-limit hosting decision replaces LRU, idle-TTL and governance eviction; relays may decline to keep a PUT | v0.2.173 |
+| §11.7 App parts missing | UPDATED | Large apps load on first open through one shared download with progress | v0.2.173 |
+| §17 Storage tuning | UPDATED | State storage may grow to 32 GiB after upgrading; desktop hosting RAM sized from host RAM; how to keep the old footprint | v0.2.173 |
+
+**Revision 1.33 delta ledger** (historical — these badges are no longer shown
+inline; kept so each edition's changes stay on the record):
 
 | Section | Badge | Change | Driver |
 |---|---|---|---|
@@ -2472,33 +2493,34 @@ inline; kept so each edition's changes stay on the record):
 <div class="growth-row"><span class="growth-label">rev 1.4</span><span class="growth-bar" style="width:60%">19 sections (+1 subsection) + 5 appendices · 7 updated, 1 new</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.5</span><span class="growth-bar" style="width:62%">19 sections (+2 subsections) + 5 appendices · 3 updated, 1 new</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.6</span><span class="growth-bar" style="width:63%">19 sections (+3 subsections) + 5 appendices · 3 updated, 1 new</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.7</span><span class="growth-bar" style="width:65%">19 sections (+3 subsections) + 5 appendices · 3 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.7</span><span class="growth-bar" style="width:64%">19 sections (+3 subsections) + 5 appendices · 3 updated</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.8</span><span class="growth-bar" style="width:66%">19 sections (+4 subsections) + 5 appendices · 3 updated, 1 new</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.9</span><span class="growth-bar" style="width:67%">19 sections (+4 subsections) + 5 appendices · 3 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.10</span><span class="growth-bar" style="width:69%">19 sections (+4 subsections) + 5 appendices · 2 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.10</span><span class="growth-bar" style="width:68%">19 sections (+4 subsections) + 5 appendices · 2 updated</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.11</span><span class="growth-bar" style="width:70%">19 sections (+4 subsections) + 5 appendices · 3 updated</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.12</span><span class="growth-bar" style="width:71%">19 sections (+4 subsections) + 5 appendices · 2 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.13</span><span class="growth-bar" style="width:73%">19 sections (+4 subsections) + 5 appendices · 4 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.13</span><span class="growth-bar" style="width:72%">19 sections (+4 subsections) + 5 appendices · 4 updated</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.14</span><span class="growth-bar" style="width:74%">19 sections (+5 subsections) + 5 appendices · 4 updated, 1 new</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.15</span><span class="growth-bar" style="width:75%">19 sections (+5 subsections) + 5 appendices · 2 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.16</span><span class="growth-bar" style="width:77%">19 sections (+5 subsections) + 5 appendices · 2 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.16</span><span class="growth-bar" style="width:76%">19 sections (+5 subsections) + 5 appendices · 2 updated</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.17</span><span class="growth-bar" style="width:78%">19 sections (+5 subsections) + 5 appendices · 5 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.18</span><span class="growth-bar" style="width:80%">19 sections (+5 subsections) + 5 appendices · 3 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.19</span><span class="growth-bar" style="width:81%">19 sections (+5 subsections) + 5 appendices · 4 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.20</span><span class="growth-bar" style="width:82%">19 sections (+6 subsections) + 5 appendices · 4 updated, 1 new</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.21</span><span class="growth-bar" style="width:84%">19 sections (+6 subsections) + 5 appendices · 2 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.22</span><span class="growth-bar" style="width:85%">19 sections (+6 subsections) + 5 appendices · 3 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.23</span><span class="growth-bar" style="width:86%">19 sections (+6 subsections) + 5 appendices · 4 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.24</span><span class="growth-bar" style="width:88%">19 sections (+6 subsections) + 5 appendices · 3 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.25</span><span class="growth-bar" style="width:89%">19 sections (+6 subsections) + 5 appendices · 2 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.26</span><span class="growth-bar" style="width:90%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.27</span><span class="growth-bar" style="width:92%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.28</span><span class="growth-bar" style="width:93%">19 sections (+6 subsections) + 5 appendices · 8 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.29</span><span class="growth-bar" style="width:95%">19 sections (+6 subsections) + 5 appendices · 10 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.30</span><span class="growth-bar" style="width:96%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.31</span><span class="growth-bar" style="width:97%">19 sections (+6 subsections) + 5 appendices · 7 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.32</span><span class="growth-bar" style="width:99%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.33</span><span class="growth-bar" style="width:100%">19 sections (+6 subsections) + 5 appendices · 14 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.18</span><span class="growth-bar" style="width:79%">19 sections (+5 subsections) + 5 appendices · 3 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.19</span><span class="growth-bar" style="width:80%">19 sections (+5 subsections) + 5 appendices · 4 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.20</span><span class="growth-bar" style="width:81%">19 sections (+6 subsections) + 5 appendices · 4 updated, 1 new</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.21</span><span class="growth-bar" style="width:83%">19 sections (+6 subsections) + 5 appendices · 2 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.22</span><span class="growth-bar" style="width:84%">19 sections (+6 subsections) + 5 appendices · 3 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.23</span><span class="growth-bar" style="width:85%">19 sections (+6 subsections) + 5 appendices · 4 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.24</span><span class="growth-bar" style="width:87%">19 sections (+6 subsections) + 5 appendices · 3 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.25</span><span class="growth-bar" style="width:88%">19 sections (+6 subsections) + 5 appendices · 2 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.26</span><span class="growth-bar" style="width:89%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.27</span><span class="growth-bar" style="width:91%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.28</span><span class="growth-bar" style="width:92%">19 sections (+6 subsections) + 5 appendices · 8 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.29</span><span class="growth-bar" style="width:93%">19 sections (+6 subsections) + 5 appendices · 10 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.30</span><span class="growth-bar" style="width:95%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.31</span><span class="growth-bar" style="width:96%">19 sections (+6 subsections) + 5 appendices · 7 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.32</span><span class="growth-bar" style="width:97%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.33</span><span class="growth-bar" style="width:99%">19 sections (+6 subsections) + 5 appendices · 14 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.34</span><span class="growth-bar" style="width:100%">19 sections (+6 subsections) + 5 appendices · 9 updated</span></div>
 </div>
 
 *Reading the chart:* each future revision adds a row; the bar length is
@@ -2508,7 +2530,7 @@ listed in their rows to see exactly what to re-read.
 
 ---
 
-<p class="footer-note">Freenet User Manual rev 1.33 · covers Freenet v0.2.172 ·
+<p class="footer-note">Freenet User Manual rev 1.34 · covers Freenet v0.2.173 ·
 maintained in <code>docs/user-manual/</code> of
 <a href="https://github.com/freenet/freenet-core">freenet-core</a> ·
 online manual: <a href="https://freenet.org/resources/manual/">freenet.org/resources/manual</a></p>
