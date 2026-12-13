@@ -7,9 +7,9 @@
 <p class="cover-subtitle">Everything you need to install, use, check, fix, and grow with your Freenet node.</p>
 
 <table class="cover-meta">
-<tr><td>Manual revision</td><td><strong>1.36</strong></td></tr>
-<tr><td>Written against Freenet</td><td><strong>v0.2.176</strong></td></tr>
-<tr><td>Date</td><td><strong>2026-12-10</strong></td></tr>
+<tr><td>Manual revision</td><td><strong>1.37</strong></td></tr>
+<tr><td>Written against Freenet</td><td><strong>v0.2.177</strong></td></tr>
+<tr><td>Date</td><td><strong>2026-12-13</strong></td></tr>
 <tr><td>Source</td><td><code>docs/user-manual/</code> in freenet-core</td></tr>
 </table>
 </div>
@@ -88,7 +88,7 @@ Under the hood, your node connects over UDP to other peers, forming a
 "small-world" network that can find and synchronize data quickly without any
 central index.
 
-### 1.1 The pieces you'll encounter <span class="badge badge-upd">UPDATED</span>
+### 1.1 The pieces you'll encounter
 
 | Piece | What it is |
 |---|---|
@@ -124,7 +124,7 @@ central index.
 
 ## 2. Installing Freenet
 
-### 2.1 System requirements <span class="badge badge-upd">UPDATED</span>
+### 2.1 System requirements
 
 - **OS:** Linux (x86_64/aarch64), macOS, or Windows.
 - **Memory:** 1 GB+ available RAM recommended.
@@ -155,15 +155,21 @@ The installer:
 
 **The installer checks the release signature (since v0.2.171).** `install.sh` and `install.ps1` download `SHA256SUMS.txt.sig` with the release. If it is missing they refuse to install ("SHA256SUMS.txt.sig is missing; refusing to install an unverified release."); if it is not exactly 64 bytes they refuse with "SHA256SUMS.txt.sig has invalid length (N bytes, expected 64); refusing to install." When OpenSSL 3 or later is available (`install.sh` also looks in the usual Homebrew locations), they verify the signature against the Freenet release key built into the script. If it does not match, they stop with "Release signature verification failed for SHA256SUMS.txt ... refusing to install." Without OpenSSL 3, for example on stock macOS, which ships LibreSSL, the installer prints "OpenSSL >= 3.0 not found; skipping ed25519 signature verification of SHA256SUMS.txt." (`install.ps1` says "not found on PATH") and installs after checking only the SHA256 checksum. Run `brew install openssl@3` to get the full check. On Windows the installer always refuses a current binary that has no Authenticode signature. It installs an older, unsigned release (from before v0.2.131) only when OpenSSL 3 has verified the manifest signature. The official Docker image build also stops if it cannot fetch and verify the signature.
 
-**The Linux installer starts the service for you (since v0.2.175).** Before v0.2.175, `install.sh` installed the systemd service and only told you how to start it ("Service installed! Start it with: freenet service start", or "System service installed! Start it with: sudo freenet service start --system"). Now it starts the service right after installing it. It prints "Service installed and started!" ("System service installed and started!" for a `--system` install), then "Open http://127.0.0.1:7509/ to view your Freenet dashboard." If you re-run the installer while the service is running, it restarts the service so the new binary takes over ("Service restarted!" or "System service restarted!"). If a unit was already installed and you had stopped it, the installer leaves it stopped and prints only the start command. If systemd cannot start the unit, for example in a container without systemd, it warns "Could not start the user service automatically." ("system service" for `--system`), prints the manual command and still finishes the install.
+**The Linux installer starts the service for you (since v0.2.175).** Before v0.2.175, `install.sh` installed the systemd service and only told you how to start it ("Service installed! Start it with: freenet service start", or "System service installed! Start it with: sudo freenet service start --system"). Now it starts the service right after installing it. It prints "Service installed and started!" ("System service installed and started!" for a `--system` install). The closing message changed in v0.2.177; see below. If you re-run the installer while the service is running, it restarts the service so the new binary takes over ("Service restarted!" or "System service restarted!"). If a unit was already installed and you had stopped it, the installer leaves it stopped and prints only the start command. If systemd cannot start the unit, for example in a container without systemd, it warns "Could not start the user service automatically." ("system service" for `--system`), prints the manual command and still finishes the install.
 
 **The installer looks up the latest release without the GitHub API (since v0.2.175).** `install.sh` and `install.ps1` read the latest version from the redirect at `https://github.com/freenet/freenet-core/releases/latest`. They use `api.github.com` only if that fails, so GitHub's anonymous API rate limit no longer blocks installs.
 
 **Install and service fixes (since v0.2.175).**
 
 - `install.sh` no longer stops with an "unbound variable" error when `SHELL` is unset (for example in a container, cron job or minimal shell) and `~/.local/bin` is not on your PATH. It prints the generic PATH instructions instead.
-- On Linux, the hints `freenet service` prints for a `--system` install now use the full path to the binary, for example `sudo /home/alice/.local/bin/freenet service start --system`, quoted if needed. Before, they said `sudo freenet ...`, which usually fails with "command not found", because `sudo` does not search `~/.local/bin`. If you copy an older hint, use the full path, for example `sudo "$(command -v freenet)" service install --system`. Hints for the per-user service still say `freenet service start`, because they do not use `sudo`.
+- On Linux, the hints `freenet service` prints for a `--system` install now use the full path to the binary, for example `sudo /home/alice/.local/bin/freenet service start --system`, quoted if needed. Before, they said `sudo freenet ...`, which usually fails with "command not found", because `sudo` does not search `~/.local/bin`. If you copy an older hint, use the full path, for example `sudo "$(command -v freenet)" service install --system`. Since v0.2.177, hints for the per-user service also show the full path unless `freenet` on your PATH is the binary just installed.
 - On Windows, `freenet service status` no longer counts itself as a running node. Before, when autostart was registered, it always printed "Freenet is currently running.", even if the node had stopped. Now it prints "Freenet is not currently running." with exit code 3 unless the service wrapper or the node is actually running.
+
+**Clearer installer output (since v0.2.177).**
+
+- **Closing message.** When the installer started or restarted the service, the last block now begins "Freenet service started. Open http://127.0.0.1:7509/ to see your dashboard." and "(The dashboard can take a few seconds to come up.)". PATH instructions follow, only if needed, then how to uninstall. Before v0.2.177 it ended with "To run Freenet manually instead: freenet network" even when the service was already running. You never needed that command. You only start Freenet yourself (`freenet network` or `freenet service start`) when no service started it. In that case the installer still prints "To run Freenet manually instead:" and "Once running, open http://127.0.0.1:7509/ to view your Freenet dashboard."
+- **Commands use the binary just installed.** The printed commands (start the service, `freenet network`, `freenet uninstall`) used to say plain `freenet`. That failed with "command not found" when `~/.local/bin` was not on your PATH yet, or ran an older copy (for example from `cargo install`) that came first on your PATH. Now the installer prints plain `freenet` only when `freenet` on your PATH is the binary it just installed. Otherwise it prints the full path, quoted if needed, for example `/home/alice/.local/bin/freenet network`. This also covers the Linux hint "Service installed! Start it with: ..." (or "Restart it with: ...") and the macOS hint "Service installed. Start it with: ...". The fallback uninstall command is on its own line after "If that does not work, use:". No printed command ends in a `# ...` comment any more, so each line pastes cleanly, also in zsh.
+- **PATH instructions name your install directory.** If the install directory is not on your PATH, the installer warns "<dir> is not in your PATH". Before v0.2.177 its instructions always named `~/.local/bin`, which was wrong if you set `FREENET_INSTALL_DIR`. Now they name the real directory. For bash and zsh it prints a command such as `echo 'export PATH="/opt/freenet/bin:$PATH"' >> ~/.bashrc`, then `source ~/.bashrc`. If the directory has spaces, quotes or other special characters, it prints the quoted line for you to add to `~/.bashrc` or `~/.zshrc` yourself. For fish it prints `fish_add_path` with the directory, quoted for fish when needed. For other shells it prints the `export PATH=...` line to add to your shell configuration. With the default directory the output is unchanged. If you installed to a custom directory with an older installer and copied its PATH line, check that your shell config names that directory.
 
 Two installer fixes landed in v0.2.135 that matter if the first install didn't
 take cleanly:
@@ -376,12 +382,14 @@ success rate** (real fetch outcomes, not a synthetic health verdict), offers a
 follows your OS light/dark theme, and its tables filter and collapse for small
 screens.
 
-**Apps and Diagnostics tabs (since v0.2.175).** The dashboard now has two tabs and opens on **Apps**. The Apps tab lists the Freenet apps (Atlas, River Chat, Freenet Mail, Delta, Ghostkey Identity Vault, freenet.org). It also holds the **Import your data** card and the **Apps and permissions** card. Hosted nodes do not show the Apps and permissions card. Every other card in this section is now on the **Diagnostics** tab: node status, peers, **Data Transfer** (with the live chart and the upload limit control), hosting, ban list, contracts and operations. When the node needs attention, a short notice appears at the top of the Apps tab with a **View diagnostics** link. Examples:
+**Apps and Diagnostics tabs (since v0.2.175).** The dashboard now has two tabs and opens on **Apps**. The Apps tab lists the Freenet apps (Atlas, River Chat, Freenet Mail, Delta, Ghostkey Identity Vault, freenet.org). It also holds the **Apps and permissions** card and, below it since v0.2.177, the **Import your data** card. Hosted nodes do not show the Apps and permissions card. Every other card in this section is now on the **Diagnostics** tab: node status, peers, **Data Transfer** (with the live chart and the upload limit control), hosting, ban list, contracts and operations. When the node needs attention, a short notice appears at the top of the Apps tab with a **View diagnostics** link. Examples:
 
 - while it starts or connects: "Starting up...";
 - when degraded: "Only connected to gateways: no peer-to-peer connections yet" or "Connected, but NAT traversal is failing";
 - when in trouble: "Unable to connect: check firewall and network settings" or "Version mismatch: update required";
 - on a healthy node with a resource problem: "Compile isolation is requested but not running on this node" or "Node is short of memory under its service limit".
+
+**Dashboard wording (since v0.2.177).** When your node has connections, the browser tab title reads "Freenet: 4 peers" ("Freenet: 1 peer" for one). It used to read "(4) Dashboard", which looked like unread messages. A node in trouble still shows "⚠ Dashboard", and one still trying to connect shows "⚡ Dashboard". Once your node knows its external address, the status card adds: "Peers you connect to can see your IP address, and the Peers list below shows theirs. Freenet is not an anonymity network." with a link to the FAQ. This is not new behaviour; the dashboard now says it. If some NAT hole-punch attempts failed but not all, the card adds "Failed attempts are normal: many peers sit behind routers that block unsolicited connections, and your node keeps trying others." You can ignore occasional failures. If every attempt fails, you get the port-forwarding advice as before.
 
 Otherwise the Apps tab shows no status. To open the diagnostics directly, go to `http://127.0.0.1:7509/#diagnostics`. Bookmark it if you check your node often. `#apps` opens the Apps tab. The dashboard remembers your tab until you close that browser tab, and the refresh every few seconds keeps you on it. The cards themselves are unchanged, and there is nothing to configure. When the rest of this manual names a dashboard card, look for it on the Diagnostics tab.
 
@@ -507,6 +515,8 @@ that looked broken may simply have been mis-reported:
 - If a web app's files cannot be unpacked, your node logs `web archive not unpacked: ...` and remembers that this version is broken. A reload shows the error at once instead of unpacking again. When the app publishes a new version, your node tries again.
 - When a delegate fails or cannot be found, the node logs the ERROR where it happened. The copies at the client and contract layers are now DEBUG, so you should see fewer duplicate ERROR lines. "GET with subscribe=true but no subscription_listener" is no longer a WARN; it is normal for HTTP clients.
 
+**Large uploads from one connection are queued (since v0.2.177).** An upload is "large" (a streaming PUT) when its data, code and parameters together are over the streaming threshold, 64 KiB by default. Most uploads that include contract code are. Before v0.2.177 an app could start any number at once, and on a slow link a burst of about a hundred made them all time out, along with other apps' uploads. Now each client connection runs at most 4 large uploads at a time, and up to 64 more wait their turn in order. A burst still completes, just more slowly. Past that, the extra uploads are refused with an error containing "too many streaming PUTs queued for this client (4 in flight, 64 waiting); retry once some have completed", and the node logs "Refused a streaming PUT: the client has too many queued" at INFO. While a contract's upload waits, that connection's reads, subscriptions and updates of the same contract wait until the upload starts. Small uploads, other connections and delegates are not held back. A closed connection's waiting uploads are dropped. The 4 and 64 limits are fixed.
+
 **Apps can go fullscreen (v0.2.136).** The sandbox your node runs an app in now
 permits fullscreen, so a Freenet app can fill the screen like any ordinary web
 app. A second fix in the same release means a **streaming upload that fails
@@ -579,7 +589,7 @@ If you run a node that many people reach through a reverse proxy: a single deleg
 
 **Back and Forward work properly inside apps (since v0.2.172).** Before v0.2.172, if you moved between pages inside one Freenet app and pressed your browser's Back button, the app page went back but the address bar kept showing the later address, and the Forward step was lost. Since v0.2.172, Back and Forward move the page and the address bar together, one step at a time. The address bar now also keeps the page's own `?…` parameters, so reloading it or bookmarking it brings you back to the same page. The node's internal routing and access-token parameters are removed from what the address bar shows. You don't need to change anything. In the rare case that the browser refuses the shell's in-place navigation, the console shows `freenet shell: location.replace on the app frame failed; falling back to iframe.src, Back may step the frame only`, and Back may then step only the app content. Please report it if you see this.
 
-### 4.1 When an app asks to run in the background <span class="badge badge-upd">UPDATED</span>
+### 4.1 When an app asks to run in the background
 
 Normally the private half of an app — its delegate — runs only while the app is
 open. From **v0.2.138** an app can ask to keep running with **no tab open**: a
@@ -650,6 +660,11 @@ cannot hand one app your whole node.
 > machine's own job.
 
 **Only your own machine can remove a delegate (since v0.2.150).** A delegate can now be unregistered only by an app or tool connected to your node from the same machine; a request from anywhere else is refused with "only a local client may unregister a delegate". Unregistering never deletes the delegate's stored secrets.
+
+**Apps sharing a delegate are kept apart (since v0.2.177).** Two web apps on your node can use the same delegate. Before v0.2.177, updates the delegate pushed on its own (contract-change notifications, lifecycle messages, wake-ups) went to every local registration for that delegate. Now an app gets them only when they are for that app: the app made the delegate subscribe, you granted that app background runs, or the delegate was created on its behalf. Command-line tools and other local clients that do not identify as an app still receive everything.
+
+Unregistering changed too. When an app unregisters a delegate, your node removes only that app's registrations and its link to the delegate, and answers success. The delegate stays installed for other apps. To remove the delegate itself, and every app's registrations, unregister it from a local tool that does not identify as an app. Unregistering still never deletes stored secrets. On a hosted node a user's unregister removes only that user's registrations. There is nothing to configure.
+
 
 **Apps can no longer pretend to be your node when talking to a delegate (since v0.2.155).** An app, or any program connected to your node, may send a delegate only its own app messages. Messages that only your node should send are now refused before the delegate runs. These include contract update notifications, contract read or write results, your answers to the delegate's prompts, messages from other delegates, and start-up or wake-up signals. Message kinds the node does not recognise are refused too. Before v0.2.155 only start-up and wake-up signals were refused. An app could hand a delegate made-up contract state, a made-up answer from you or a made-up message from another delegate, and the delegate could not tell it from the real thing. A refused request returns "a client may send a delegate only ApplicationMessage; <kind> is delivered by the node", where <kind> names the refused message, and the node logs a warning: "Refused a client delegate request carrying an inbound message only the node delivers". There is nothing to configure. If an app starts showing this error after you upgrade, the app is relying on behaviour that is no longer allowed. Report it to the app's author.
 
@@ -723,7 +738,7 @@ The node still sets the limits:
 
 There is nothing to configure. To stop this, revoke the app's grant on `/permission/apps`. If your log shows a line starting "Dropped an inter-delegate message", the node skipped one message. Usually this is because the other delegate was busy or unavailable at that moment. It is not a sign that something is broken.
 
-### 4.2 Opening `freenet:` links <span class="badge badge-upd">UPDATED</span>
+### 4.2 Opening `freenet:` links
 
 From **v0.2.140**, a Freenet app can be shared as a link. The *Open in Freenet*
 button on <https://freenet.org/open> produces one of the form
@@ -782,7 +797,7 @@ that is the contract id, which is case-sensitive.
 
 # Part III — Operating Your Node
 
-## 5. The Service: Day-to-Day Control
+## 5. The Service: Day-to-Day Control <span class="badge badge-upd">UPDATED</span>
 
 All service management goes through `freenet service …`. On Linux these commands
 drive systemd (user service by default; add `--system` everywhere if you
@@ -797,7 +812,7 @@ installed system-wide); on macOS, launchd; on Windows, the tray wrapper.
 | `freenet service disable` | Keep the node stopped **persistently** — it will not come back on reboot or re-login until you re-enable. (The supervisor stays installed; only the node idles.) |
 | `freenet service enable` | Undo `disable` and start the node again immediately. |
 | `freenet service doctor` | Repair a wedged install (see §11.3). |
-| `freenet service report` | Generate/upload a diagnostic report (see §10). |
+| `freenet service report` | Generate a diagnostic report and upload it after you confirm (see §10). |
 | `freenet service install` / `uninstall` | Add or remove the service itself. |
 
 **Stopping vs disabling:** `stop` is temporary — the service starts again on the
@@ -847,6 +862,12 @@ macOS/Windows paths.
 
 On the first start of v0.2.175 or later, an older `config.toml` (one without `config-format`, as every earlier release wrote it) is cleaned up. Every key whose value equals today's default is removed, and the node keeps running with that same value. This also removes a value you typed yourself if it happens to equal today's default. Your node then follows that default if a future release changes it. To pin such a value, put it back in `config.toml` (the file is now format 3, so it stays), or pass it as a flag. A saved `network-port` is always kept. If you roll back to a release older than v0.2.175, that release writes all defaults again and drops `config-format`. After you upgrade back, the cleanup runs again. If the file cannot be read with those keys removed, the node keeps them and logs a warning: "config.toml did not parse with its default-valued settings removed, so they were read as set and the rewritten file keeps them; a later release's new default does not reach them until they are deleted". To clear it, delete those keys yourself.
 
+**`freenet local` has its own config file (since v0.2.177).** Before v0.2.177, `freenet local` and your installed service (`freenet network`) shared `config.toml` and `gateways.toml`. The node saves its settings on every start, so a test run such as `freenet local --ws-api-port 7510` saved that port, and `mode = "local"`, into the service's file. The service then moved to that port or into local mode on its next start. Since v0.2.177, `freenet local` keeps its own `config.toml` and `gateways.toml` in a `local/` folder inside the config directory (`~/.config/freenet/local/` on Linux), and never writes the service's files.
+
+On its first run, `freenet local` copies its starting settings from the shared `config.toml`, except `telemetry-enabled`. After that it reads and writes only `local/config.toml`, and ignores later edits to the shared file, with one exception: `telemetry-enabled = false` in the shared file still turns telemetry off for local runs. If the shared file changed after the local one was written, the log says so at INFO, in a line beginning "the shared config file changed after freenet local's own file was written". To change a local setting, edit `local/config.toml` or pass the flag. Running `freenet` with no subcommand uses local mode when only `local/config.toml` exists, unless that file says `mode = "network"`. `freenet service report` reads the service's `config.toml`. It uses `local/config.toml` only when there is no service file, or when the service file is a `mode = "local"` file left behind by an older `freenet local` run.
+
+If an older `freenet local` already moved your service to another port or into local mode, upgrading does not undo it. Fix the `mode` and `ws-api-port` lines in the shared `config.toml` by hand, then restart the service.
+
 ### 6.2 Options you're most likely to touch <span class="badge badge-upd">UPDATED</span>
 
 Every option can be given as a CLI flag or an environment variable:
@@ -860,7 +881,7 @@ Every option can be given as a CLI flag or an environment variable:
 | `--max-hosting-storage` | follows the disk budget (since v0.2.173) | Optional cap on contract state kept on disk. If you leave it unset, state may use the disk budget minus what WASM code and the compile cache take, with a 16 MiB floor. The disk budget is the smaller of `--hosting-disk-pct` (default 0.5) of the disk space available to Freenet (Freenet's own usage plus free space on the data-dir mount) and `--max-hosting-disk` (default 5 GiB on a desktop peer, 32 GiB on a gateway or hosted-mode server, since v0.2.175). Set this only to hold state below that. Before v0.2.173 the default was RAM ÷ 8, clamped 128 MiB–1 GiB (§17). |
 | `--hosting-mem-share` (`HOSTING_MEM_SHARE`) | ignored since v0.2.173 | Deprecated and hidden. Hosting RAM is always one eighth of the machine's RAM or cgroup / `MemoryMax` limit (never the desktop 512 MiB limit), at least 64 MiB. A value other than the default makes the node log a WARN at startup: "--hosting-mem-share is deprecated and ignored (#6636); resident hosting memory ceiling is sized automatically at 1/8 of the host/cgroup memory limit". Remove it from your config and service files; it will be removed in a later release. |
 | `--max-blocking-threads` | 2×CPU (4–32) | Threads for blocking work such as WASM execution. Since v0.2.172 an ordinary peer also runs at most 4 async worker threads (§17). |
-| `--telemetry-enabled` (`FREENET_TELEMETRY_ENABLED`) | on during alpha | Sends operation timing and network topology to the project's dashboard. Contract content is never included. |
+| `--telemetry-enabled[=true\|false]` (`FREENET_TELEMETRY_ENABLED`) | on during alpha | Sends operation timing and network topology to the project's dashboard. Contract content is never included. Since v0.2.177, `--telemetry-enabled=false` turns it off (see the note below). |
 | `--telemetry-endpoint` (`FREENET_TELEMETRY_ENDPOINT`) | `http://telemetry.freenet.org:4318` | Where that telemetry goes (see the note below). |
 | `--otel-telemetry-enabled` (`FREENET_OTEL_TELEMETRY_ENABLED`) | `false` | Export **your own** node's metrics to **your own** OpenTelemetry collector (§19). Entirely separate from `--telemetry-enabled`. |
 | `FREENET_ROUTING_HIERARCHICAL` | *(obsolete)* | **No effect since v0.2.142.** The hierarchical estimator always routes, and the older routing stack this switch used to select has been removed, so there is no longer a way back to it. A node that still sets the variable logs a warning saying so. Remove it from your environment or unit file. |
@@ -890,6 +911,15 @@ Every option can be given as a CLI flag or an environment variable:
 
 **GET lost-route waits are counted (since v0.2.176).** With `telemetry-enabled` on, the `router_snapshot` event carries four more running totals. A local GET can stop because the peer it was routed through dropped off, and the node then waits for that peer to come back. The totals count waits started (`get_lost_route_waits_started_total`), peer came back (`get_lost_route_wait_peer_back_total`), peer did not (`get_lost_route_wait_not_back_total`), and GET succeeded after a wait (`get_lost_route_wait_success_total`). They contain no addresses and no contract content. If you run your own receiver, treat these fields as optional, because older nodes do not send them.
 
+**Telemetry can be turned off with the flag (since v0.2.177).** `--telemetry-enabled=false` turns project telemetry off, and `--telemetry-enabled` alone turns it on. Write the value with `=`; `--telemetry-enabled false` does not work. The flag works before or after the subcommand, so `freenet --telemetry-enabled=false network` works too. Before v0.2.177 the flag took no value, so `=false` was rejected, and `telemetry-enabled = false` in `config.toml` always won, even over the flag or `FREENET_TELEMETRY_ENABLED=true`. Now the order is: command line or environment for that run, then the config file, then the default (on during alpha). Turning telemetry off with the flag or environment variable is saved to `config.toml`. Turning it on that way applies only to that run and never replaces `telemetry-enabled = false` in the file. If you also run v0.2.176 or older, use `FREENET_TELEMETRY_ENABLED=false` or `telemetry-enabled = false`, which every release accepts.
+
+**Telemetry fixes and new fields (since v0.2.177).** These only matter if telemetry is on or you run your own `telemetry-endpoint` receiver.
+
+- `transport-snapshot-interval-secs` (`--transport-snapshot-interval-secs`, `FREENET_TRANSPORT_SNAPSHOT_INTERVAL_SECS`, default 30) set to `0` now turns off only the `transport_snapshot` events. Before, `0` or a very large value could crash the telemetry sender when a tick ran late, and then no telemetry was sent until restart. Values from 1 to 9 are raised to 10, and values above 86400 are lowered to 86400, each with a warning. A harmless INFO line "transfer event channel closed (a newer telemetry reporter took the global sender); ..." replaces a busy loop that used 100% CPU.
+- `router_snapshot` carries `connect_rejected_received_total` (CONNECT rejections received from relays), `connect_rejected_while_isolated_total` (those received while your node had no ring connections) and `transient_gateway_connections`. The two totals reset to 0 on restart. `transient_gateway_connections` above 0 while `ring_connections` is 0 means your node reaches a gateway but has not joined the ring. No addresses or reasons are included. Treat these fields as optional in your receiver.
+- `elapsed_ms` on the event ending a GET, on `put_success`, and on a SUBSCRIBE time-out now shows the real duration. Before, operations over 10 to 20 minutes reported 0. Subscribe success and not-found events still measure only the last attempt. Long-tail latency figures may rise a little after the upgrade.
+
+
 **Capping your node's upload (since v0.2.148).** If you set `total-bandwidth-limit` (in bytes per second, in `config.toml` or as `--total-bandwidth-limit`), it is now a true limit on everything your node sends: app data, handshakes, acknowledgements, keepalives and resends, across all connections together. Before v0.2.148 it only set the speed for each connection, so the node as a whole could send more than you asked for, especially with many peers or a high `min-bandwidth-per-connection`. Now `min-bandwidth-per-connection` is a floor inside the total. It never takes you over the limit, and if you set it higher than the total it is lowered to match. The limit holds on average, so short bursts can go over it. The **Data Transfer** chart's upload rate should settle at or below your limit. A value of 0 means no limit (since v0.2.156): there is no node-wide cap and no per-connection share, and `bandwidth-limit` applies if you set it. Since v0.2.172, leaving it unset no longer means no limit on an ordinary peer (see the 1 MB/s default below). Before v0.2.156, a total of 0 still held each UDP connection to about 1 MB/s and made the node ignore `bandwidth-limit`. When the limit is on, the log says so at startup (`Node-wide egress cap active ...`). It also warns you if the limit is too low for the number of connections your node allows. Since v0.2.169 you can also set this limit from the dashboard (§3).
 
 **Legacy UDP tuning settings are being retired (warning since v0.2.163).** Five settings only tune the older UDP transport: `min-bandwidth-per-connection`, `streaming-threshold`, `ledbat-min-ssthresh`, `congestion-control` and `bbr-startup-rate`. If your `config.toml` or command line changes any of them from its default, your node logs one warning at startup that lists them: "These settings tune the legacy UDP transport, which a future release removes. After that release they are accepted and ignored, so you can delete them from your config." `min-bandwidth-per-connection` and `bbr-startup-rate` have no default, so giving either one any value triggers the warning. The other three trigger it only when their value differs from the default: `streaming-threshold` 65536 bytes, `ledbat-min-ssthresh` 102400 bytes (100 KB), and `congestion-control` `fixedrate` (in any capitalisation). For now these settings still work exactly as before, and a node that leaves them at their defaults sees no warning. Once the legacy UDP transport is removed, these keys and flags will still be accepted, so your config file and service unit keep working, but they will have no effect. You can delete them at any time. Where this manual suggests raising `min-bandwidth-per-connection`, bear in mind that this setting is going away.
@@ -913,6 +943,9 @@ Every option can be given as a CLI flag or an environment variable:
 **QUIC carries data by default (since v0.2.158).** v0.2.158 started the release's QUIC data ramp at 2026-11-16 02:30 UTC, and v0.2.159 keeps it unchanged (an emergency stop was added and reverted within v0.2.159, so no release stops the ramp). The ramp runs on that UTC clock, not on when you installed the release. If you set neither `transport-quic` nor `quic-data-percent`, a node in `prefer` (the unset default on every platform since v0.2.160) sends application data over QUIC to a growing share of its peer pairs: 5% for the first 6 hours, rising gradually to 25% at 12 hours and to all pairs at 24 hours (from 2026-11-17 02:30 UTC). A node whose clock reads earlier than the start uses 5%. A pair moves only when both sides run v0.2.158 or later and both offer data; every other pair keeps its data on UDP. When a pair's data turns on, its QUIC path is closed and reopened once; this is not a fault and needs no restart. At startup the node logs `transport-quic = "prefer" negotiates data with this share of pairs`, and as the share grows it logs `QUIC data: this node offers data to this share of its pairs` at INFO. A node that never set `transport-quic` or `quic-data-percent` follows the ramp without asking, because the unset default is worked out each time the config is read and is never written to `config.toml`. A value you pass once with `--transport-quic` or `FREENET_TRANSPORT_QUIC` is saved to `config.toml` and stays until you remove it there. Since v0.2.175 this applies only if the value differs from the default. Because a stock node now sends data over QUIC, QUIC memory counts toward its connection limit and a crash-breaker trip moves its data back to UDP for a cooldown (both below).
 
 **A silent QUIC path is kept up to 120 seconds (since v0.2.159).** If a peer goes silent on a QUIC path that carries data, new data moves to the normal UDP connection after about 10–15 seconds, so nothing new is lost. Before v0.2.159 the node also closed the QUIC path after about 70 seconds of silence, and one-packet messages still waiting for an acknowledgement on it were lost. Since v0.2.159 a path that still has its UDP connection stays open: if the peer is heard again within 120 seconds those messages are delivered; if not, the path ends at 120 seconds. A busy path can still close earlier, about 15–25 seconds into an outage, if its sends stop moving. A QUIC-only path with no UDP connection still closes at about 70 seconds. There is nothing to configure. With telemetry on, QUIC path closes your node makes itself are now reported as `liveness_tx` or `closed_tx` instead of `reset`.
+
+**The stalled-path warning names the peer (since v0.2.177).** When a busy QUIC path is closed because its sends keep timing out with nothing acknowledged, the WARN "QUIC path: sends keep timing out and nothing is acknowledged; closing the path, ..." now also shows `remote=` (the peer's address) and `age_secs=` (seconds since the path was built). A small `age_secs` means the path never worked; a large one means it stopped working. The same `remote=` again and again points at one peer or route; many different ones point at your own network. Note that the peer's address now appears in your log at WARN.
+
 
 **A lookup waits for a host that went quiet (since v0.2.175).** When an app asks for a contract, your node sends the request to a first peer. If that peer goes silent and your node closes the connection, the peer might be the contract's only host, briefly unreachable. Over QUIC this close can come about 30–40 seconds into the silence. Before v0.2.175 the request then went to other peers whose connections to that host were closing too. Each answered "not found", and the app could be told the contract does not exist. Since v0.2.175 your node remembers a first peer cut off for silence. Once its normal retries are used up, it waits once for that peer to reconnect and asks it again. This happens only for silence. A peer that closed the connection itself, or that your node dropped, ends the attempt as before. The retries and this wait together end within 4 minutes, the same limit as before. A streamed reply that arrives after that is assembled under its own time limits. So a failing lookup can take longer than before. Lookups your node makes for its own internal work do not wait. There is nothing to configure.
 
@@ -945,6 +978,9 @@ Before v0.2.175 the gateway allowed one join decryption per second per IP addres
 To keep your data on UDP, set `quic-data-percent = 0` (or `transport-quic = "shadow"`); either also keeps your full connection limit. To turn QUIC off entirely, set `transport-quic = "off"`; since v0.2.157 that is deprecated and logs `transport-quic = "off" is deprecated: QUIC is to replace the UDP transport, and a later release will not offer a way to turn it off`, so plan for it to go away. An unknown or misspelled value is treated as `off` and logs "Unknown transport-quic value; QUIC stays off" (no deprecation warning). If the endpoint cannot be created, the node logs a warning and runs with QUIC off. With telemetry on, the node also reports its QUIC endpoint state (`up`, `off_config`, `off_platform`, `off_breaker`, `off_bind`, `off_abort`, `died` or `unknown`) to the same central endpoint, with no peer address. `quic-max-paths` (`--quic-max-paths`, `FREENET_QUIC_MAX_PATHS`, enforced since v0.2.156) caps how many QUIC paths the node holds at once, counting paths being offered or dialed. It defaults to `max-number-of-connections`, a larger value is lowered to that, `0` turns QUIC upgrades and (since v0.2.171) QUIC-native connections off, and a value that is not a whole number is ignored with a warning.
 
 **Native QUIC connections count toward `quic-max-paths` (since v0.2.171).** A QUIC-native connection now takes a slot from the same `quic-max-paths` limit as upgraded paths and gateway joiners. Before, a native connection could open whenever `transport-quic` was `prefer`, even with `quic-max-paths = 0`, while the crash breaker was keeping QUIC off, or when the path limit was full. Now a node uses native QUIC only when `transport-quic` is `prefer`, `quic-max-paths` is above 0, the crash breaker is not keeping QUIC off, and a path slot is free. There is nothing new to configure.
+
+**Loss filter trial on QUIC connections (`quic-floor-gate-percent`, since v0.2.177).** Some home links drop a small share of packets at random, even when idle. Standard congestion control treats every loss as congestion and slows large transfers sharply on such links. Since v0.2.177, up to about 10% of your node's QUIC connections run a filter called FloorGate. It measures the loss the path has while its queue is empty and does not count that much loss as congestion. The rest keep the existing filter. Connections are picked from your node's key and the peer's address, and a node-wide limit caps how many run it at once, so 10% is a ceiling, not a promise. FloorGate runs only while your node may send data on QUIC (`transport-quic = "prefer"` and a data share above 0). Set the share with `quic-floor-gate-percent` (`--quic-floor-gate-percent`, `FREENET_QUIC_FLOOR_GATE_PERCENT`): a whole number from 0 to 100, default 10. `0` turns it off. Any other value, such as `off`, `-1` or `100%`, also turns it off and logs once "quic-floor-gate-percent is not a whole number from 0 to 100; FloorGate is off". With telemetry on, a QUIC transfer report on a FloorGate connection includes `floor_p0_ppm`, the measured random-loss floor in parts per million.
+
 
 **Busy gateways no longer stall on new connections (since v0.2.171).** Before v0.2.171, a gateway whose inbound-connection queue was full could stop reading all UDP and QUIC traffic until the queue drained. Now it drops only the new handshake and logs at WARN "Inbound connection notifier queue full; dropping completed gateway handshake". The joining peer tries again. An occasional line under heavy join load is harmless. If it appears all the time, the node is overloaded. Also since v0.2.171, a streamed message on a native QUIC connection is retried up to two times when the peer has not yet allowed another stream. Before, it was dropped.
 
@@ -1020,7 +1056,7 @@ after an upgrade, after a reboot, or just periodically. The whole check takes
 about two minutes. Each step says what **good** looks like and where to go if
 the step fails.
 
-## 7. The Ten-Step Health Check <span class="badge badge-upd">UPDATED</span>
+## 7. The Ten-Step Health Check
 
 **Step 1 — What am I running?**
 
@@ -1126,7 +1162,7 @@ This is the same information a diagnostic report captures (§10).
 > **Make it a habit:** steps 1–3 alone (version, service status, dashboard)
 > catch the vast majority of problems and take under 30 seconds.
 
-## 8. Reading the Signals <span class="badge badge-upd">UPDATED</span>
+## 8. Reading the Signals
 
 Five numbers the node uses to talk to its supervisor are worth knowing, because
 you will see them in logs and `systemctl` output:
@@ -1150,7 +1186,7 @@ The self-check is designed so that **every failing step points at a fix**:
 - Anything you can't classify → generate a diagnostic report (§10) and ask for
   help (§12).
 
-## 10. Diagnostic Reports
+## 10. Diagnostic Reports <span class="badge badge-upd">UPDATED</span>
 
 When you need help — or want a snapshot of node health for your own records —
 generate a diagnostic report:
@@ -1160,11 +1196,12 @@ $ freenet service report
 ```
 
 The report bundles: system info (OS, architecture, hostname), exact version and
-build info, recent logs (main and error), your config file, and — if the node is
+build info, recent logs (main and error), your config file (redacted since v0.2.177; see below), and — if the node is
 running — its live network status queried over the local WebSocket API. You'll
-be prompted for a one-line description of the problem, then the report is
-uploaded to the Freenet diagnostic server and you get a reference to share in
-chat or an issue.
+be prompted for a one-line description of the problem. Since v0.2.177 the
+command then shows a summary and asks before it uploads anything (see below).
+After you confirm, the report goes to the Freenet diagnostic server and you
+get a reference to share in chat or an issue.
 
 Useful variants:
 
@@ -1172,7 +1209,23 @@ Useful variants:
 $ freenet service report --local report.json   # save locally, upload nothing
 $ freenet service report -m "node has no peers since yesterday"
 $ freenet service report --no-message          # skip the description prompt
+$ freenet service report --yes -m "no peers since yesterday"   # unattended upload
 ```
+
+**Confirmation and config redaction (since v0.2.177).** Before sending,
+`freenet service report` now shows a summary: version, OS, log size, the size
+of your description, how many config values were redacted, and whether live
+node diagnostics are included. Those diagnostics carry your peer id, ring
+location, public address, connected peers' addresses and the keys of contracts
+you subscribe to. It then asks `Upload this report to https://...? [y/N]`.
+Type `y` or `yes` to upload. Any other answer prints "Report not uploaded.",
+shows your description again so it is not lost, and suggests `--local <PATH>`.
+
+When stdin or stderr is not a terminal (a script, cron or CI), the command
+refuses to upload unless you pass `--yes` (`-y`), and stops with "Not
+uploading: stdin or stderr is not a terminal ...". It also skips the
+description prompt there, so pass `-m` if you want one. Before v0.2.177 such
+runs uploaded without asking.
 
 Privacy note: the report contains your logs and config. Use `--local` first if
 you want to inspect exactly what would be sent. Since a report uploads your
@@ -1180,8 +1233,20 @@ logs wholesale, v0.2.134 added log-side redaction of credentials that external
 services can echo back: an authorization token or key returned in a collector's error
 body is stripped before that body reaches the log, and any `user:password@`
 embedded in a configured endpoint URL is stripped from every log line. That
-protects the metrics-collector credentials described in §19 — it is not a
-licence to put secrets in your config, which is uploaded as-is. If the node isn't reachable when
+protects the metrics-collector credentials described in §19.
+
+Since v0.2.177 your `config.toml` is no longer uploaded as-is. Only settings
+known to be safe keep their values: numbers, flags, mode names and tuning
+options such as `mode`, `log-level`, `max-number-of-connections` and
+`transport-quic`. `network-address` and `ws-api-address` are kept only when
+they are loopback or `0.0.0.0`/`::`. Everything else becomes `<redacted>`:
+public address and port, ring location, blocked addresses, allowed hosts,
+paths, key files, telemetry and OTel endpoints, any value inside a
+`[section]`, and any setting the report does not recognise. A config that is
+not valid TOML is left out. Your home directory is replaced by `~` in the
+logs, config and diagnostics. On Unix, files written with `--local` are
+readable only by you (mode 0600). Logs still contain peer IP addresses, so
+send a `--local` file privately. If the node isn't reachable when
 the report is generated, the report says *why* (connection refused, timeout, …)
 rather than silently omitting network status — that distinction itself is a
 useful diagnostic.
@@ -1198,7 +1263,7 @@ auto-update trust the OS certificate store too (see §13).
 If an upload fails, the error now ends with the fallback: re-run with
 `--local <PATH>` and send the file privately to a Freenet developer — for
 example as a direct message on Matrix, not in the public room, since it holds
-your config and recent logs.
+your (redacted) config and recent logs.
 
 <div class="page-break"></div>
 
@@ -1281,7 +1346,7 @@ hand-run with `freenet network`) do not auto-update at all — see §14.3. And
 
 **Update refused with "Refusing to install" (since v0.2.168).** Since v0.2.168, `freenet update` and auto-update check a release more strictly before installing it. The release information GitHub returns must be for exactly the version requested. The new version must be newer than the one you run. The downloaded `freenet` binary must report that same version when it is run. The archive may not contain links, and the binary must be a regular file. If any check fails, nothing is installed and the log shows one of: `Release tag mismatch: requested vX, API returned vY. Refusing to install.`, `Refusing non-upgrade install: target version X is not newer than current version Y.`, `Downloaded binary version mismatch: expected X, got Y. Refusing to install.`, or a line starting `Security error:`. Your node keeps running its current version. Some of these failures count toward the same install-failure limit as a bad checksum or signature: the version checks and the check on the extracted binary. Repeated ones stop further install attempts for a while. Other failures, such as a tag mismatch or an archive that contains links, are treated as temporary and retried after the normal cooldown. On a normal network you will never see them. If you do, a proxy, mirror or something else between you and GitHub may be serving the wrong files. Capture a report (§10) and ask for help (§12). `freenet update --force` skips only the "not newer" check, for a deliberate reinstall. It does not skip the other checks. There is nothing to configure.
 
-### 11.4 No peers / can't join the network
+### 11.4 No peers / can't join the network <span class="badge badge-upd">UPDATED</span>
 
 0. **Check your version first** (v0.2.133): the transport handshake enforces a
    minimum compatible version, so a node that is too far out of date is
@@ -1299,7 +1364,7 @@ hand-run with `freenet network`) do not auto-update at all — see §14.3. And
    Also since v0.2.156, one bad gateway no longer stops the node. It skips a malformed index entry, a gateway whose public key is missing, unreadable or invalid, and a gateway whose hostname does not resolve, logs a warning for each (for example `Skipping malformed gateway entry in the remote index`, `Skipping gateway whose public key is not valid hex` or `Skipping gateway whose address cannot be resolved`), and carries on with the rest. A skipped gateway is not retried until the next restart. If a gateway's key can't be downloaded this time but a valid copy was saved earlier, the node uses that copy (`Using the previously cached key for this gateway`), and as long as at least one gateway from the index worked it also keeps that gateway's cached entry in `gateways.toml`. A few of these warnings are harmless. A regular (non-gateway) node fails to start only when no usable gateway is left: with `no configured gateway address could be resolved` if every gateway failed DNS, or otherwise `no configured gateway could be used (N skipped): ...` followed by up to five reasons. If you see either, check your DNS and network and any gateway key files you edited by hand, then ask in Matrix (§12).
 
    **Emptying `gateways.toml` does not isolate a node.** If you set the file to an empty list (`gateways = []`) hoping to keep a node off the public network, a normal `freenet network` node ignores it. It fetches the network's gateway list (the remote index, or the built-in list if the index is unreachable), joins, and overwrites the file. Since v0.2.174 it logs a warning on that boot that starts `gateways.toml is an empty list, which does not isolate a node`. To keep a node isolated, run it with `--skip-load-from-network` (for example `freenet network --skip-load-from-network`); it then leaves `gateways.toml` alone. For a single node with no network at all, use `freenet local`. Also since v0.2.174, Freenet never writes an empty `gateways.toml` itself. Older versions could, after a `freenet local` run with no `--gateway` or a first boot while the index was unreachable. A missing file works the same as an empty one, so you can delete a leftover empty file.
-4. **Did you ever run `freenet local` on this machine?** (fixed since v0.2.145) Local mode and network mode use the same `config.toml`. Older `freenet local` runs saved a loopback address there as `network-address` (`::1`, or `127.0.0.1` in early releases). The next `freenet network` boot read it back and listened only on loopback, where no gateway can reach it, so the node never found any peers. Since v0.2.145, a normal (non-gateway) node ignores a stored `network-address` of exactly `::1` or `127.0.0.1`. It listens on all interfaces instead (`::`, or `0.0.0.0` for an IPv4 value) and fixes `config.toml` for you. On that one boot the log shows a warning that starts `Ignoring network-address ... from config.toml`. You don't need to do anything. If you really do want a loopback bind, for example on a private test network, pass `--network-address` (or set `NETWORK_ADDRESS`) together with `--skip-load-from-network`, both after the subcommand. `--skip-load-from-network` is remembered once set; the address flag is not and has to be passed every time. Gateways, and any other loopback address such as `127.0.0.5`, are left alone.
+4. **Did you ever run `freenet local` on this machine?** (fixed since v0.2.145) Before v0.2.177, local mode and network mode used the same `config.toml`; since v0.2.177 `freenet local` uses `local/config.toml` (§6.1). Older `freenet local` runs saved a loopback address there as `network-address` (`::1`, or `127.0.0.1` in early releases). The next `freenet network` boot read it back and listened only on loopback, where no gateway can reach it, so the node never found any peers. Since v0.2.145, a normal (non-gateway) node ignores a stored `network-address` of exactly `::1` or `127.0.0.1`. It listens on all interfaces instead (`::`, or `0.0.0.0` for an IPv4 value) and fixes `config.toml` for you. On that one boot the log shows a warning that starts `Ignoring network-address ... from config.toml`. You don't need to do anything. If you really do want a loopback bind, for example on a private test network, pass `--network-address` (or set `NETWORK_ADDRESS`) together with `--skip-load-from-network`, both after the subcommand. `--skip-load-from-network` is remembered once set; the address flag is not and has to be passed every time. Gateways, and any other loopback address such as `127.0.0.5`, are left alone.
 5. **Many joiners from one address** (since v0.2.162). A peer that has connected but not yet joined your node's peer set holds a slot in the transient budget (`transient-budget`, env `TRANSIENT_BUDGET`, default 2048). This limit is now enforced. One source, meaning one IPv4 address or one IPv6 /64, may hold at most a sixteenth of the budget and never less than 16 slots: 128 at the default. Further attempts from that source are refused until a slot frees up. When the whole budget is full, the node closes its oldest pending connection to admit the newcomer. `transient-ttl-secs` (env `TRANSIENT_TTL_SECS`, default 30) no longer frees a slot: an expired pending connection keeps its slot until it is promoted or closed. The log shows `Transient connection refused: its source holds its share of the budget` or `Transient budget spent: closed the oldest unpromoted connection`, printed only at the 1st, 2nd, 4th, 8th occurrence and so on. On an ordinary node these are rare. Many of them on a gateway point to a flood of connection attempts, not a fault in your node.
 6. **Joining retries are no longer refused because of their own earlier attempt (fixed in v0.2.164).** Each node decides whether to accept a new connection by comparing the candidate's score against the scores it saw recently. Before v0.2.164 that list kept the score from a joiner's first, refused attempt. A retry carried the same score, so it could never beat its own old entry. The node then refused that joiner on every retry (about every 25-30 seconds) for as long as it kept trying, even when no other node was competing. A new node could sit with very few peers for a long time. From v0.2.164 a node keeps one score per joining address. A retry replaces the joiner's old score and is compared only with other joiners. The fix works on the node that accepts or refuses connections, so it helps more as the network's peers and gateways run v0.2.164 or later. Keep your own node current with `freenet update`. There is nothing to configure.
 7. **"RING_TRANSPORT_DESYNC" while joining (fixed in v0.2.164).** Before v0.2.164, a node that was still joining the network logged an error like "RING_TRANSPORT_DESYNC: transport has connections but ring topology is empty - connections are not being promoted or are being immediately pruned" at about every stats interval. This happened even when nothing was wrong. While your node joins, it keeps a connection to its gateway, and sometimes short-lived joining connections, that are not yet part of its ring, and those were wrongly counted. Since v0.2.164, connections to your configured gateways and transient joining connections are not counted, so the error no longer appears just because your node is joining. If you still see it on v0.2.164 or later, your node has no ring peers at all but holds some other connection that never made it into its ring. That is a real problem: work through this section and report it with your logs.
@@ -1329,6 +1394,8 @@ bounded by disk headroom, not just RAM (v0.2.126). If disk still grows
 unboundedly, check the data directory with `du` and file an issue — nothing is
 supposed to grow without a budget anymore.
 
+**Contract and delegate log output is rate-limited (since v0.2.177).** Contracts and delegates can write log lines through your node (INFO, target `contract`). Before v0.2.177 there was no limit, so a buggy or hostile contract could fill your disk. Now one contract or delegate call can write at most 100 lines; after that the log says "invocation log budget of 100 lines used; further lines in this invocation are dropped". One contract can write at most 200 lines a second, and all contracts together about 2000, with a small reserve so quiet contracts keep logging when a noisy one is busy. Dropped lines are counted, and once that second has passed the node logs "contract log lines suppressed in the previous 1s window: N" for that contract. Each line is cut at about 1 KiB ("... [truncated, N bytes total]"). Newlines, terminal escape codes and other control characters are shown escaped, so a contract cannot fake a line from your node. The limits are fixed. A frequent suppression message just means that contract logs heavily.
+
 **Disk the "Disk used" figure leaves out (v0.2.144).** On the dashboard's
 hosting card, hover over **Disk used** for its breakdown. Besides state, WASM
 and the compile cache — what the figure counts against the disk budget — it now
@@ -1344,6 +1411,11 @@ Either reads "not measured" until the node has first looked at it. Neither is
 charged against the disk budget yet, so a budget alone does not bound them.
 
 **Rejected uploads no longer leave disk behind (since v0.2.168).** When your node turns down a contract it was not already hosting (it fails validation, its state is invalid, it would go over the disk budget, or writing or upserting its state fails), the node now removes what it had stored for that contract. That means the contract's WASM code file, any partly written state, the size already charged to the disk budget, and any initialization left unfinished. Before v0.2.168, some of these failures could leave the code file in the contracts directory and keep its size in the "Disk used" figure. On a node that saw many bad uploads, "Disk used" could creep up for no visible reason. Code that another contract you already host also uses is kept, and a contract you already host is never removed because a storage read was inconclusive. If an unfinished initialization is failed, the node logs a WARN naming the contract and how many queued operations were dropped. If the cleanup itself fails, it logs a WARN naming the contract. Nothing needs configuring. Updating stops the leak, and space already leaked before the update is not reclaimed by this fix.
+
+**Contract parameters are limited and counted (since v0.2.177).** A contract that is new to your node is refused if its parameters are over 256 KiB (262,144 bytes), whether it comes from your apps, another peer's PUT or a GET reply. It is not stored or forwarded. The app gets `contract parameters are N bytes, over the 262144-byte limit`, and the node logs a WARN "Rejecting contract with oversized parameters". Contracts your node already hosts, or whose parameters it still has on disk, are not affected. Also since v0.2.177, stored parameters count toward the disk budget: "Disk used" is now state + parameters + WASM + compile cache. It may read slightly higher after the upgrade, and eviction may start a little sooner near the budget.
+
+**Evicted contracts no longer leave their code file behind (since v0.2.177).** When your node stops hosting a contract, it deletes the contract's WASM file unless another hosted contract uses the same code. Before v0.2.177 it sometimes worked out the wrong file name, for example after restoring a hosted contract by its id alone, and left the real file orphaned. Now it uses its contract index. You may see the informational WARNs "remove_contract: key's code hash differs from the instance index; removing the indexed code" or "remove_contract: the instance's index row is not a code hash; removing it". If the index has corrupted rows, the node keeps the file rather than risk deleting code still in use. Files leaked before the update are not cleaned up.
+
 
 **Database file stays large after state shrinks (fixed in v0.2.175).** When your node hosts less state than before, for example after you lower `--max-hosting-storage` or `--max-hosting-disk`, the contract database file does not shrink at once. Freenet gives the space back when the node starts. Before v0.2.175, a file that had been compacted was compacted again only if it grew, so a node whose state shrank could keep a multi-GiB file indefinitely. Since v0.2.175, if hosted state has dropped to 60% or less of its size at the last compaction, a restart compacts the file again. The log shows `Hosted state shrank sharply since last compaction; re-evaluating compaction`. To reclaim the space, restart the node once.
 
@@ -1372,6 +1444,9 @@ Until v0.2.172, unused contracts were dropped after 7 days once enough closer pe
 **Updates that arrive just as a contract is evicted (since v0.2.176).** Your node might evict a hosted contract while an update relayed by another peer waits to be merged into it. Before v0.2.176 the merge then failed with a "missing contract parameters" ERROR, and the node fetched the parameters again for no reason. Now the node first checks whether it still hosts or uses the contract. If not, it logs only at DEBUG "Relayed update not applied: contract evicted before the merge ran" (event `evicted_during_relay`). A routed update request is then forwarded to other peers. A broadcast update is treated as one for a contract your node does not host. A "missing contract parameters" ERROR for a contract your node still holds, or for an update from your own app, is still a real problem and is still reported.
 
 **Damaged event log and failed app requests (since v0.2.170).** If the end of an event-log segment is corrupt or partly written, the node logs the WARN "corrupt or partial record detected at end of segment; truncating to last complete record" and carries on. If it cannot open a new segment, for example because the disk is full, it logs the ERROR "Failed rotating event log segment: ..." and keeps writing to the current file instead of crashing. Free up the disk if it is full. Separately, an app request that fails before its operation starts ("operation aborted before starting; retry request") is now released first, so a retry is handled as a new request instead of getting the same stale error.
+
+**Damaged contract or delegate index (since v0.2.177).** Up to v0.2.176, one damaged entry in the contract index (or the delegate index) made the node discard that whole index at startup, with a WARN such as "Failed to load contract index from ReDb: ..." (or "Failed to load delegate index from ReDb: ..."). Every stored contract (or delegate) then looked missing. Since v0.2.177 the node loads the good entries and skips only damaged ones, with a WARN "Skipped corrupted contract index rows while loading the contract index" (or the delegate equivalent). `skipped=` gives the count, and `rows=` lists up to 16 as hex keys with their value sizes, then ", and N more". Only those items are unavailable. The entries are not deleted; storing the item again replaces them. If the warning keeps coming back, check the disk that holds your data directory.
+
 
 ### 11.7 An app loads, but parts of it are missing <span class="badge badge-upd">UPDATED</span>
 
@@ -1414,6 +1489,9 @@ arrive.
 
 **Seeing which peers a failed fetch asked (since v0.2.167).** When an app on your machine asks for a contract and your node gives up and answers "not found", the node now writes one INFO line: "GET client: NotFound, first hops tried". The line lists each attempt, up to 8, in the form `address@location(d=distance):outcome`. `distance` is how far that peer is from the contract on the ring. `outcome` is `not_found` if the peer answered that it did not have the contract, or `no_reply` if the peer timed out, the connection dropped or the send failed. `?` marks a value the node does not know. Attempts past the first 8 are shown as `, +N more`, and `hops_tried` gives the total. The line also shows the contract (`instance_id`) and its location (`key_loc`), your node's location (`own_loc`), the reason the search stopped (`cause`), and `suppressed_since_last`, the number of these lines skipped since the last one written. To keep the log small, the node writes at most 5 of these lines in a row, then at most one every 20 seconds. Fetches your node makes for its own internal work are not logged. Before v0.2.167 this list of peers was only logged at debug level. You will see these lines at the default `info` log level, and there is nothing to configure. They include other peers' IP addresses, so keep that in mind before you share your log. If every attempt shows `no_reply`, your node is probably having trouble reaching the network, so run the health check (§7). If they show `not_found`, the contract has probably not reached the network yet, or nobody is hosting it.
 
+**Your node stops searching for a contract the network keeps reporting missing (since v0.2.177).** Some apps ask again and again for a contract nobody has published. Before v0.2.177 each request searched the whole network again, sometimes about once a minute for hours. Now your node counts a "not found" only when every peer it asked said it does not have the contract. Time-outs, dropped connections and having no peer to ask do not count. After 3 such misses for the same contract within 2 minutes, the node stops searching for it for a while. GET and SUBSCRIBE requests for it from apps or delegates on your machine then fail at once with "contract <id> not found: the network reported it missing recently, and this node will not search for it again for Ns". For a GET the log shows the INFO line "GET client: key reported NotFound recently; returning NotFound without searching". The first pause is about 10 seconds (8 to 12). A new miss after a pause ends doubles the next one, up to 4 minutes. The count resets after 8 minutes without a miss. An app that retries less than about once a minute never triggers a pause, and short retry loops still reach the network for the first two misses. Identical SUBSCRIBEs sent at the same moment share one search; the others may get "...the network reported it missing a moment ago". The pause covers every app on your node. It ends at once if the contract reaches your node by any route (your own PUT, a GET, an update or a subscription). Relayed requests and renewals of existing subscriptions are never affected. If a contract was published elsewhere just now, wait the seconds shown and retry. There is nothing to configure.
+
+
 **Contract data no longer written to the log (since v0.2.175 and v0.2.176).** Before v0.2.175, some INFO, WARN and ERROR lines printed the full contents of an app's request, for example "Created new operation after detecting completed transaction", "unsupported contract request" and "Unexpected node response". The contract state or update data appeared as a long list of numbers, about four to five log bytes per data byte. One warning could also include an app's authentication token. Since v0.2.175 these lines show only the operation, the contract key and the size, for example `PUT key=... state_bytes=12345 subscribe=false` or `UPDATE key=... payload_bytes=512`. Since v0.2.176 the same applies at `debug` and `trace` level: contract states, updates, parameters, code and app requests show only their size and up to the first 8 bytes in hex, for example `<52311 bytes, 0x0a1b2c3d4e5f6071...>` (`<0 bytes>` when empty). Long error messages and disconnect reasons are cut after 256 characters and end with `... (<N bytes>)`. The INFO line "disconnecting cause: ..." now reads "disconnecting", with the reason in a `cause=` field. This cannot be turned off. If you kept logs from an older version, treat them as possibly holding app data and tokens, and check or delete them before you share them. Logs still include other peers' IP addresses.
 
 **Large contracts load through relays (since v0.2.175).** When your app fetches a contract your node does not hold, the request often passes through other peers. Each relay gives up after 12 to 57 seconds. Before v0.2.175 a relay waited until it had the whole contract before passing any of it on, and that wait counted against the same limit. A 50 MB state at about 1 MB/s needs about 50 seconds per hop, so every relay gave up and your app saw "not found" even though the contract was on the network. Since v0.2.175 a relay passes data on as it arrives, so a large fetch is limited by connection speed. This works only on hops where the relay runs v0.2.175 or later and the peer it sends back to, nearer to you, accepts the newer reply format. Otherwise that hop keeps the old limit until those peers update. There is nothing to configure. If a large app still fails with "not found", retry: a retry may take a route through peers that have updated.
@@ -1434,7 +1512,7 @@ Since v0.2.146 your node tells the browser never to store an app's pages (`Cache
 
 If an app still looks partly old after a reload, the cause is most likely its scripts, styles or images. This change does not cover those, so your browser may still use a copy it saved earlier. Apps that give each new build's files new names are not affected. If you see this, do a hard reload (Ctrl+Shift+R, or Cmd+Shift+R on macOS) or clear the site's cached data for your node's address. If the page itself is still old after a normal reload, your node may not have received the update yet. Wait a moment and reload again.
 
-### 11.9 Changes you make in an app don't reach other people <span class="badge badge-upd">UPDATED</span>
+### 11.9 Changes you make in an app don't reach other people
 
 When you change something in an app, such as posting a message, your node applies it and sends it on to peers that follow that app's contract. Before v0.2.157, a change the node decided not to send, or failed to send, showed up only in debug-level log lines that release builds leave out. Since v0.2.157 the node counts what happened to each change and, once a minute when there was any activity, logs an INFO line `update_propagation_summary`, then an `update_propagation_summary contract detail` line for each of the 8 busiest contracts and one `update_propagation_summary …and N other contract(s)` line for the rest:
 
@@ -1484,7 +1562,7 @@ A single minute with targets but no sends is not a fault: the node can hold a se
 
 # Part VI — Upgrading
 
-## 13. How Auto-Update Works <span class="badge badge-upd">UPDATED</span>
+## 13. How Auto-Update Works
 
 > **Staying current is no longer optional** (v0.2.133). Freenet ships releases
 > frequently — sometimes several a day — and peers are expected to converge on
@@ -1700,7 +1778,7 @@ same page.
 
 # Part VII — Advancing: Power Use
 
-## 16. Secrets: Protecting Your Keys and Private Data
+## 16. Secrets: Protecting Your Keys and Private Data <span class="badge badge-upd">UPDATED</span>
 
 Delegates keep your private data (identity keys, chat-room keys, credentials)
 **encrypted at rest** on your node. The design in one paragraph: every secret is
@@ -1722,6 +1800,9 @@ the `freenet secrets` commands:
 | `freenet secrets import` | Import a bundle produced by `export` on another node. | **stopped** |
 
 **Secret backups are pruned automatically and capped at 64 MiB (since v0.2.172).** Every time a secret changes, your node keeps a backup (snapshot) of the earlier value. These are the copies that `freenet secrets snapshots` lists and `freenet secrets restore` uses. Before v0.2.172, a secret's old backups were trimmed only when that secret was written again. A delegate that stopped being used, or was replaced by a newer version, kept all its backups on disk forever, and there was no overall limit. Since v0.2.172 the node runs a cleanup 60 seconds after it starts and then once every 24 hours. The cleanup applies the normal per-secret retention rules to every delegate, including idle ones. It then keeps the total size of all backups under 64 MiB. When over the limit it deletes the oldest backups first, starting with delegates that are no longer registered. It always keeps at least the newest backup of every secret that still exists. It never touches your current secrets, the `.keys` files or `quarantine-*` folders. It also removes leftover per-user backup folders from older versions on nodes that host other users. To change the limit, set the environment variable `FREENET_SECRET_SNAPSHOT_TOTAL_BYTES` to a number of bytes. Set it to `0` to remove the overall limit (per-secret trimming still happens). If the value is not a number, the node logs a warning and uses 64 MiB. Setting `FREENET_DISABLE_SECRET_SNAPSHOTS` turns the cleanup off along with snapshots. The cleanup is also skipped while the node's key-mismatch protection is active. When the cleanup actually deletes backups to stay under the limit, the node logs at INFO "secret snapshot sweep: enforced global snapshot byte cap", with counts of the files and bytes removed. Because old backups can now disappear on a schedule, stop the node before running `freenet secrets restore`. On a running node, the next cleanup can trim the history you just restored.
+
+**Each delegate's secrets are capped at 64 MiB (since v0.2.177).** Before v0.2.177 a delegate could keep writing secrets until your disk was full. Now each of your own node's delegates gets 64 MiB of secret storage, covering stored values, the key list and backup history. Each file counts in 4 KiB steps, so many tiny secrets use more than their raw size. A write past the limit is refused with "delegate secret quota exceeded: used ... bytes, limit ... bytes, attempted ... more bytes". Nothing is deleted; a delegate already over the limit keeps its data but cannot grow. Change the limit with `local-delegate-secret-quota` (bytes) in `config.toml`, `--local-delegate-secret-quota` or `LOCAL_DELEGATE_SECRET_QUOTA`; `0` turns it off. It is separate from the per-user quota for hosted visitors. Also since v0.2.177, a secret's key can be at most 1 KiB and a new secret value at most 16 MiB, and a delegate that creates another delegate can pass at most 64 KiB of parameters. Oversized requests are refused with a rate-limited WARN. Normal apps such as River stay far below these limits.
+
 
 **Delegates that hold your secrets are harder to wedge (v0.2.135).** Delegate
 WebAssembly now runs under the same **wall-clock time limit and panic capture**
@@ -1808,7 +1889,7 @@ Upgrade note: on a peer whose `config.toml` holds `module-cache-budget-bytes` eq
 
   Upgrading: releases before v0.2.175 wrote `compile-isolation = "off"` into `config.toml` even if you never set it. If your `config.toml` has no `config-format` line, an `off` in it is treated as that old default and ignored. Your node then runs `enforce`, rewrites the file without the key, and logs at INFO "config.toml holds compile-isolation = "off" written automatically by a release before config format 2 ... so it is read as unset". To really keep isolation off, pass `--compile-isolation off`, set `FREENET_COMPILE_ISOLATION=off`, or put `config-format = 3` and `compile-isolation = "off"` in the file. A mode you set by flag or environment variable is saved and kept on later upgrades.
 
-  The helper needs memory: a service `MemoryMax` of about 2.34 GiB or more, or no limit. Since v0.2.174 `freenet service install` sets 4 GiB on machines with about 5.33 GiB of RAM or more. If the helper cannot run under the default, your node keeps working and compiles code without the limits. It logs one WARN, "compile isolation (on by default) cannot run on this node ...", and the home page shows no banner. If you set the mode yourself and it cannot run, the log shows repeated errors and the Apps tab shows "Compile isolation is requested but not running on this node (see the log); contract code is compiled without its CPU and memory limits". The "Compile isolation is running, but this node is short of memory under its service limit ..." banner means new contract code is refused for now and can be retried later.
+  The helper needs memory: a service `MemoryMax` large enough for your node plus one helper, or no limit. Since v0.2.177 the helper's share grows with the number of threads your node uses to compile contract code: the minimum is about 2.35 to 2.78 GiB, depending on CPU quota, and about 2.49 GiB on the standard unit (`CPUQuota=200%`). Before it was about 2.34 GiB. If you set a limit yourself between about 2.34 GiB and your node's new minimum, raise it to at least 2.8 GiB, or the node compiles code without the limits after you upgrade. Since v0.2.174 `freenet service install` sets 4 GiB on machines with about 5.33 GiB of RAM or more. If the helper cannot run under the default, your node keeps working and compiles code without the limits. It logs one WARN, "compile isolation (on by default) cannot run on this node ...", and the home page shows no banner. If you set the mode yourself and it cannot run, the log shows repeated errors and the Apps tab shows "Compile isolation is requested but not running on this node (see the log); contract code is compiled without its CPU and memory limits". The "Compile isolation is running, but this node is short of memory under its service limit ..." banner means new contract code is refused for now and can be retried later.
 
 Since v0.2.126–0.2.127 the node bounds overall peer memory (~2 GiB cap) and
 bounds the compiled-WASM cache by actual disk headroom as well as RAM.
@@ -1871,7 +1952,7 @@ The defaults are deliberately conservative: a stock node donates a bounded,
 predictable amount of your disk and memory. Raising the budgets makes your node
 a more valuable network citizen; it never grows unbounded either way.
 
-## 18. First Steps as a Developer
+## 18. First Steps as a Developer <span class="badge badge-upd">UPDATED</span>
 
 Everything on Freenet — every app, every chat room — is contracts plus
 delegates plus a web front-end, and the tooling is a single CLI:
@@ -1895,6 +1976,9 @@ cargo install --path crates/fdev     # or: cargo install fdev
 **Associativity and capped contracts (since v0.2.147):** a contract that keeps only a limited history, such as a chat room with a message cap, a feed or a log, can give slightly different results depending on how three updates are grouped when they are merged: merging A with B first and then the result with C, or merging B with C first and then A with that result. For example, one grouping drops an old message to make room, while the other keeps it. Since v0.2.147, `fdev verify-merge` and the dashboard's "Merge laws" card no longer report this as a violation, as long as the two results reach the same state after further merges (up to 4 passes). An associativity violation is reported only when the two results do not settle on one state, or when the contract rejects one of them as invalid. If the 4 passes run out before a verdict, the case is reported as inconclusive and does not count against the contract. If an earlier version flagged a capped contract (for example a River room) as "Violation — removal-eligible" for associativity, upgrade and check again. The flag was most likely a false positive.
 
 **Large state corpora (since v0.2.153):** when you give `fdev verify-merge` more states than it can pair, it samples them, 24 by default. The last state you supplied and the largest state are always sampled, and the cases from your newest states are queued first, so if the `--max-cases` budget runs out it is cases from earlier states that are dropped (before v0.2.153 the budget dropped the newest states first). Alongside the existing counts of cases skipped for size and for the budget, the report now also says how many cases sampling left out. None of these skipped cases change the verdict unless every case was skipped. To sample more, pass `--max-states-paired N` (3 to 1000); generation time grows with the square of N, and more pairs compete for the same `--max-cases` budget. Raising `--max-case-bytes` lets triples of big states fill the associativity checks, so some triples of small states that ran before may no longer run.
+
+**Contract parameters at most 256 KiB (since v0.2.177):** a node refuses a contract whose parameters are larger when it first sees it. Put large data in the contract state instead.
+
 
 **Breaking for delegate authors in v0.2.136:** the *synchronous* delegate
 contract-write host functions have been removed. A delegate that wrote contract
@@ -2086,7 +2170,7 @@ assertion of your node's identity to wherever it is pointed. The verification
 rules a collector must implement are in `docs/otel-metrics.md` in the source
 tree.
 
-### 19.4 What gets exported, and how your node is identified <span class="badge badge-upd">UPDATED</span>
+### 19.4 What gets exported, and how your node is identified
 
 Instruments cover transport (bytes, packets, transfers, NAT traversal, RTT,
 congestion window), operations by type and result, ring connections and lattice
@@ -2140,7 +2224,7 @@ service but keep the binary (e.g. switching to hand-run mode), use
 
 # Appendices
 
-## Appendix A — CLI Quick Reference
+## Appendix A — CLI Quick Reference <span class="badge badge-upd">UPDATED</span>
 
 | Command | One-liner |
 |---|---|
@@ -2153,7 +2237,7 @@ service but keep the binary (e.g. switching to hand-run mode), use
 | `freenet service enable/disable` | Persistently allow/forbid the node to run. |
 | `freenet service logs [--err]` | Follow logs. |
 | `freenet service doctor [--system]` | Repair a wedged install. |
-| `freenet service report [--local PATH] [-m MSG]` | Diagnostic report. |
+| `freenet service report [--local PATH] [-m MSG] [-y]` | Diagnostic report. |
 | `freenet update [--check] [--force] [--quiet]` | Update the binary; also resets an auto-update lockout (§14.2). |
 | `freenet open -- <link>` | Open a `freenet:` link through your node (what the OS calls for you; §4.2). |
 | `freenet service url-handler register/unregister` | Opt in to or out of `freenet:` link handling (§4.2). |
@@ -2215,6 +2299,7 @@ the *current* revision are additionally badged inline throughout the text.
 
 | Manual rev | Date | Freenet version | What changed |
 |---|---|---|---|
+| **1.37** | 2026-12-13 | 0.2.177 | Report uploads need confirmation and redact the config; `--telemetry-enabled=false` works and config `true` is honoured; `freenet local` keeps its own config; not-found backoff for GET/SUBSCRIBE; delegate output scoped per app; limits on contract logs, delegate secrets and parameters; clearer installer output |
 | **1.36** | 2026-12-10 | 0.2.175–0.2.176 | Dashboard opens on Apps (status under Diagnostics); desktop peers cap hosted disk at 5 GiB; compile isolation on by default; `config.toml` keeps only chosen settings; Linux service auto-starts; auto-update opt-out honoured after exit; broadcast budget 2% of upload cap; many memory and DoS bounds |
 | **1.35** | 2026-12-08 | 0.2.174 | systemd MemoryMax sized per machine (2–4 GiB); new exit code 46 for a dead update checker; large site updates no longer vanish; dead peer entries freed; packet loss priced into routing; compile cache pruned before contracts; empty `gateways.toml` warned; unwritable lockout files replaced |
 | **1.34** | 2026-12-07 | 0.2.173 | One hosting decision across five limits replaces the old eviction rules; `--max-hosting-storage` now follows the disk budget (up to 32 GiB, so disk use can grow after upgrading); `--hosting-mem-share` ignored; desktop hosting RAM sized from host RAM; large apps load on first open; failed chunked uploads retried |
@@ -2253,8 +2338,28 @@ the *current* revision are additionally badged inline throughout the text.
 | **1.1** | 2026-09-05 | 0.2.133 | First living revision: Docker install, macOS app, version-floor warning, bounded logs, memory-aware budgets, dashboard growth, `fdev verify-merge`, backup guidance. Full delta ledger below. |
 | **1.0** | 2026-08-25 | 0.2.123 | Initial full manual: concepts, install, operations, ten-step self-check, troubleshooting, auto-update & rollback, secrets, tuning, developer intro, appendices. |
 
-**Revision 1.36 delta ledger** (every badge in *this* edition traces to a row
+**Revision 1.37 delta ledger** (every badge in *this* edition traces to a row
 here; "driver" names the upstream release or marks the change as editorial):
+
+| Section | Badge | Change | Driver |
+|---|---|---|---|
+| §2.2 Recommended install | UPDATED | Installer leads with "Freenet service started", prints the full binary path and the real install dir | v0.2.177 |
+| §3 Dashboard | UPDATED | First-run wording: "Freenet: N peers" tab title, IP-visibility and NAT notes | v0.2.177 |
+| §4 Using applications | UPDATED | Streaming uploads queued per client (4 running, 64 waiting); delegate output and unregister scoped per app | v0.2.177 |
+| §5 Service | UPDATED | `freenet service report` asks before uploading (`-y` for unattended) | v0.2.177 |
+| §6.1 Where things live | UPDATED | `freenet local` keeps its own `local/config.toml` and cannot move the service | v0.2.177 |
+| §6.2 Options | UPDATED | `--telemetry-enabled=true` or `=false` and its precedence; QUIC loss filter on a 10% share; stall WARN names the peer | v0.2.177 |
+| §10 Diagnostic reports | UPDATED | Upload needs confirmation; config redacted; `--local` files mode 0600 | v0.2.177 |
+| §11.4 No peers | UPDATED | Shared `config.toml` problem limited to nodes before v0.2.177 | v0.2.177 |
+| §11.6 Disk usage growing | UPDATED | Contract log rate limits; 256 KiB parameter limit counted in disk use; evicted WASM files removed; damaged index rows skipped | v0.2.177 |
+| §11.7 App parts missing | UPDATED | Not-found backoff for GET and SUBSCRIBE after 3 misses | v0.2.177 |
+| §16 Secrets | UPDATED | 64 MiB per-delegate secret quota (`local-delegate-secret-quota`) | v0.2.177 |
+| §17 Storage tuning | UPDATED | Compile helper memory floor scales with compile threads (2.35–2.78 GiB) | v0.2.177 |
+| §18 Developer | UPDATED | Keep contract parameters at or under 256 KiB | v0.2.177 |
+| Appendix A CLI reference | UPDATED | `freenet service report [-y]` | v0.2.177 |
+
+**Revision 1.36 delta ledger** (historical — these badges are no longer shown
+inline; kept so each edition's changes stay on the record):
 
 | Section | Badge | Change | Driver |
 |---|---|---|---|
@@ -2676,7 +2781,7 @@ inline; kept so each edition's changes stay on the record):
 <div class="growth-chart">
 <div class="growth-row"><span class="growth-label">rev 1.0</span><span class="growth-bar" style="width:55%">18 sections + 5 appendices</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.1</span><span class="growth-bar" style="width:56%">18 sections (+1 subsection) + 5 appendices · 10 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.2</span><span class="growth-bar" style="width:58%">19 sections (+4 subsections) + 5 appendices · 7 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.2</span><span class="growth-bar" style="width:57%">19 sections (+4 subsections) + 5 appendices · 7 updated</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.3</span><span class="growth-bar" style="width:59%">19 sections + 5 appendices · 8 updated</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.4</span><span class="growth-bar" style="width:60%">19 sections (+1 subsection) + 5 appendices · 7 updated, 1 new</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.5</span><span class="growth-bar" style="width:61%">19 sections (+2 subsections) + 5 appendices · 3 updated, 1 new</span></div>
@@ -2684,33 +2789,34 @@ inline; kept so each edition's changes stay on the record):
 <div class="growth-row"><span class="growth-label">rev 1.7</span><span class="growth-bar" style="width:64%">19 sections (+3 subsections) + 5 appendices · 3 updated</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.8</span><span class="growth-bar" style="width:65%">19 sections (+4 subsections) + 5 appendices · 3 updated, 1 new</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.9</span><span class="growth-bar" style="width:66%">19 sections (+4 subsections) + 5 appendices · 3 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.10</span><span class="growth-bar" style="width:68%">19 sections (+4 subsections) + 5 appendices · 2 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.11</span><span class="growth-bar" style="width:69%">19 sections (+4 subsections) + 5 appendices · 3 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.10</span><span class="growth-bar" style="width:67%">19 sections (+4 subsections) + 5 appendices · 2 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.11</span><span class="growth-bar" style="width:68%">19 sections (+4 subsections) + 5 appendices · 3 updated</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.12</span><span class="growth-bar" style="width:70%">19 sections (+4 subsections) + 5 appendices · 2 updated</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.13</span><span class="growth-bar" style="width:71%">19 sections (+4 subsections) + 5 appendices · 4 updated</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.14</span><span class="growth-bar" style="width:72%">19 sections (+5 subsections) + 5 appendices · 4 updated, 1 new</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.15</span><span class="growth-bar" style="width:74%">19 sections (+5 subsections) + 5 appendices · 2 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.16</span><span class="growth-bar" style="width:75%">19 sections (+5 subsections) + 5 appendices · 2 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.15</span><span class="growth-bar" style="width:73%">19 sections (+5 subsections) + 5 appendices · 2 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.16</span><span class="growth-bar" style="width:74%">19 sections (+5 subsections) + 5 appendices · 2 updated</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.17</span><span class="growth-bar" style="width:76%">19 sections (+5 subsections) + 5 appendices · 5 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.18</span><span class="growth-bar" style="width:78%">19 sections (+5 subsections) + 5 appendices · 3 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.19</span><span class="growth-bar" style="width:79%">19 sections (+5 subsections) + 5 appendices · 4 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.20</span><span class="growth-bar" style="width:80%">19 sections (+6 subsections) + 5 appendices · 4 updated, 1 new</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.18</span><span class="growth-bar" style="width:77%">19 sections (+5 subsections) + 5 appendices · 3 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.19</span><span class="growth-bar" style="width:78%">19 sections (+5 subsections) + 5 appendices · 4 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.20</span><span class="growth-bar" style="width:79%">19 sections (+6 subsections) + 5 appendices · 4 updated, 1 new</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.21</span><span class="growth-bar" style="width:81%">19 sections (+6 subsections) + 5 appendices · 2 updated</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.22</span><span class="growth-bar" style="width:82%">19 sections (+6 subsections) + 5 appendices · 3 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.23</span><span class="growth-bar" style="width:84%">19 sections (+6 subsections) + 5 appendices · 4 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.24</span><span class="growth-bar" style="width:85%">19 sections (+6 subsections) + 5 appendices · 3 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.25</span><span class="growth-bar" style="width:86%">19 sections (+6 subsections) + 5 appendices · 2 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.26</span><span class="growth-bar" style="width:88%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.27</span><span class="growth-bar" style="width:89%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.28</span><span class="growth-bar" style="width:90%">19 sections (+6 subsections) + 5 appendices · 8 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.29</span><span class="growth-bar" style="width:91%">19 sections (+6 subsections) + 5 appendices · 10 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.30</span><span class="growth-bar" style="width:92%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.31</span><span class="growth-bar" style="width:94%">19 sections (+6 subsections) + 5 appendices · 7 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.32</span><span class="growth-bar" style="width:95%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.33</span><span class="growth-bar" style="width:96%">19 sections (+6 subsections) + 5 appendices · 14 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.34</span><span class="growth-bar" style="width:98%">19 sections (+6 subsections) + 5 appendices · 9 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.35</span><span class="growth-bar" style="width:99%">19 sections (+6 subsections) + 5 appendices · 13 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.36</span><span class="growth-bar" style="width:100%">19 sections (+6 subsections) + 5 appendices · 17 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.23</span><span class="growth-bar" style="width:83%">19 sections (+6 subsections) + 5 appendices · 4 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.24</span><span class="growth-bar" style="width:84%">19 sections (+6 subsections) + 5 appendices · 3 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.25</span><span class="growth-bar" style="width:85%">19 sections (+6 subsections) + 5 appendices · 2 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.26</span><span class="growth-bar" style="width:87%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.27</span><span class="growth-bar" style="width:88%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.28</span><span class="growth-bar" style="width:89%">19 sections (+6 subsections) + 5 appendices · 8 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.29</span><span class="growth-bar" style="width:90%">19 sections (+6 subsections) + 5 appendices · 10 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.30</span><span class="growth-bar" style="width:91%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.31</span><span class="growth-bar" style="width:93%">19 sections (+6 subsections) + 5 appendices · 7 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.32</span><span class="growth-bar" style="width:94%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.33</span><span class="growth-bar" style="width:95%">19 sections (+6 subsections) + 5 appendices · 14 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.34</span><span class="growth-bar" style="width:96%">19 sections (+6 subsections) + 5 appendices · 9 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.35</span><span class="growth-bar" style="width:98%">19 sections (+6 subsections) + 5 appendices · 13 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.36</span><span class="growth-bar" style="width:99%">19 sections (+6 subsections) + 5 appendices · 17 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.37</span><span class="growth-bar" style="width:100%">19 sections (+6 subsections) + 5 appendices · 14 updated</span></div>
 </div>
 
 *Reading the chart:* each future revision adds a row; the bar length is
@@ -2720,7 +2826,7 @@ listed in their rows to see exactly what to re-read.
 
 ---
 
-<p class="footer-note">Freenet User Manual rev 1.36 · covers Freenet v0.2.176 ·
+<p class="footer-note">Freenet User Manual rev 1.37 · covers Freenet v0.2.177 ·
 maintained in <code>docs/user-manual/</code> of
 <a href="https://github.com/freenet/freenet-core">freenet-core</a> ·
 online manual: <a href="https://freenet.org/resources/manual/">freenet.org/resources/manual</a></p>
