@@ -7,9 +7,9 @@
 <p class="cover-subtitle">Everything you need to install, use, check, fix, and grow with your Freenet node.</p>
 
 <table class="cover-meta">
-<tr><td>Manual revision</td><td><strong>1.37</strong></td></tr>
-<tr><td>Written against Freenet</td><td><strong>v0.2.177</strong></td></tr>
-<tr><td>Date</td><td><strong>2026-12-13</strong></td></tr>
+<tr><td>Manual revision</td><td><strong>1.38</strong></td></tr>
+<tr><td>Written against Freenet</td><td><strong>v0.2.178</strong></td></tr>
+<tr><td>Date</td><td><strong>2026-12-16</strong></td></tr>
 <tr><td>Source</td><td><code>docs/user-manual/</code> in freenet-core</td></tr>
 </table>
 </div>
@@ -153,7 +153,11 @@ The installer:
   otherwise installs a user service with *lingering* enabled so the node keeps
   running when you're logged out.
 
-**The installer checks the release signature (since v0.2.171).** `install.sh` and `install.ps1` download `SHA256SUMS.txt.sig` with the release. If it is missing they refuse to install ("SHA256SUMS.txt.sig is missing; refusing to install an unverified release."); if it is not exactly 64 bytes they refuse with "SHA256SUMS.txt.sig has invalid length (N bytes, expected 64); refusing to install." When OpenSSL 3 or later is available (`install.sh` also looks in the usual Homebrew locations), they verify the signature against the Freenet release key built into the script. If it does not match, they stop with "Release signature verification failed for SHA256SUMS.txt ... refusing to install." Without OpenSSL 3, for example on stock macOS, which ships LibreSSL, the installer prints "OpenSSL >= 3.0 not found; skipping ed25519 signature verification of SHA256SUMS.txt." (`install.ps1` says "not found on PATH") and installs after checking only the SHA256 checksum. Run `brew install openssl@3` to get the full check. On Windows the installer always refuses a current binary that has no Authenticode signature. It installs an older, unsigned release (from before v0.2.131) only when OpenSSL 3 has verified the manifest signature. The official Docker image build also stops if it cannot fetch and verify the signature.
+**The installer checks the release signature (since v0.2.171).** `install.sh` and `install.ps1` download `SHA256SUMS.txt.sig` with the release. If it is missing they refuse to install ("SHA256SUMS.txt.sig is missing; refusing to install an unverified release."). Since v0.2.178 `install.sh` instead tries the ssh-keygen check below when the file cannot be downloaded; if it is not exactly 64 bytes they refuse with "SHA256SUMS.txt.sig has invalid length (N bytes, expected 64); refusing to install." When OpenSSL 3 or later is available (`install.sh` also looks in the usual Homebrew locations), they verify the signature against the Freenet release key built into the script. If it does not match, they stop with "Release signature verification failed for SHA256SUMS.txt ... refusing to install." Without OpenSSL 3, `install.ps1` prints "OpenSSL >= 3.0 not found on PATH; skipping ed25519 signature verification of SHA256SUMS.txt." and installs after checking only the SHA256 checksum. Before v0.2.178 `install.sh` did the same, for example on stock macOS, which ships LibreSSL. That message is gone from `install.sh`; see the next paragraph. On Windows the installer always refuses a current binary that has no Authenticode signature. It installs an older, unsigned release (from before v0.2.131) only when OpenSSL 3 has verified the manifest signature. The official Docker image build also stops if it cannot fetch and verify the signature.
+
+**install.sh verifies the signature without OpenSSL 3 (since v0.2.178).** Each release now also includes `SHA256SUMS.txt.sshsig`, an OpenSSH signature made with the same Freenet release key. `install.sh` checks `SHA256SUMS.txt.sig` when OpenSSL 3 is installed and the file downloaded. Otherwise it checks the `.sshsig` file with `ssh-keygen -Y verify`, which needs OpenSSH 8.1 or later. Stock macOS has it, and so do Debian 11+ and Ubuntu 20.04+. If `SHA256SUMS.txt.sig` cannot be downloaded, `install.sh` prints "Could not download SHA256SUMS.txt.sig for version X." and tries ssh-keygen instead of refusing. A successful check prints "Verified SHA256SUMS.txt.sshsig with ssh-keygen (OpenSSL >= 3.0 not found)." A signature that downloads but does not match, or a `.sig` that is not exactly 64 bytes, still stops the install, for example with "Release signature verification failed for SHA256SUMS.txt (checked SHA256SUMS.txt.sshsig with ssh-keygen). ... refusing to install." RHEL, Rocky and Alma 8 have an OpenSSH too old for this, so `install.sh` also uses the `openssl3` command from EPEL (`dnf install openssl3`).
+
+If no verifier can run, `install.sh` prints a warning block that starts "!!! The release signature was NOT verified !!!". It gives the reason: "Neither OpenSSL >= 3.0 nor ssh-keygen with '-Y verify' (OpenSSH >= 8.1) was found.", or that OpenSSL 3 was not found and the release publishes no `SHA256SUMS.txt.sshsig`. It warns that the checksum list is itself unauthenticated, so anyone able to alter the download can make the install run their code. It ends with "Continuing without verification." and install hints for your OS. The install then goes ahead, checked only against the SHA-256 checksums. If you see this block, install a verifier and re-run the installer. For OpenSSL 3: `brew install openssl@3` on macOS; the `openssl` package on Debian 12+ and Ubuntu 22.04+; `dnf install openssl3` from EPEL on RHEL/Rocky/Alma 8. For OpenSSH 8.1 or later: the `openssh-client` package on Debian 11+ and Ubuntu 20.04+. Amazon Linux 2 has neither, so update OpenSSH there or use Amazon Linux 2023. Debian 10 and Ubuntu 18.04 have neither verifier, so use a newer OS. `install.ps1` on Windows is unchanged and still needs OpenSSL 3 for this check. There is nothing to configure.
 
 **The Linux installer starts the service for you (since v0.2.175).** Before v0.2.175, `install.sh` installed the systemd service and only told you how to start it ("Service installed! Start it with: freenet service start", or "System service installed! Start it with: sudo freenet service start --system"). Now it starts the service right after installing it. It prints "Service installed and started!" ("System service installed and started!" for a `--system` install). The closing message changed in v0.2.177; see below. If you re-run the installer while the service is running, it restarts the service so the new binary takes over ("Service restarted!" or "System service restarted!"). If a unit was already installed and you had stopped it, the installer leaves it stopped and prints only the start command. If systemd cannot start the unit, for example in a container without systemd, it warns "Could not start the user service automatically." ("system service" for `--system`), prints the manual command and still finishes the install.
 
@@ -386,7 +390,7 @@ screens.
 
 - while it starts or connects: "Starting up...";
 - when degraded: "Only connected to gateways: no peer-to-peer connections yet" or "Connected, but NAT traversal is failing";
-- when in trouble: "Unable to connect: check firewall and network settings" or "Version mismatch: update required";
+- when in trouble: "Unable to connect: check firewall and network settings" or, since v0.2.178, "Version mismatch: this Freenet is older than the network needs. It normally updates itself; to update now, run freenet update, or download the latest from freenet.org." (before v0.2.178: "Version mismatch: update required");
 - on a healthy node with a resource problem: "Compile isolation is requested but not running on this node" or "Node is short of memory under its service limit".
 
 **Dashboard wording (since v0.2.177).** When your node has connections, the browser tab title reads "Freenet: 4 peers" ("Freenet: 1 peer" for one). It used to read "(4) Dashboard", which looked like unread messages. A node in trouble still shows "⚠ Dashboard", and one still trying to connect shows "⚡ Dashboard". Once your node knows its external address, the status card adds: "Peers you connect to can see your IP address, and the Peers list below shows theirs. Freenet is not an anonymity network." with a link to the FAQ. This is not new behaviour; the dashboard now says it. If some NAT hole-punch attempts failed but not all, the card adds "Failed attempts are normal: many peers sit behind routers that block unsolicited connections, and your node keeps trying others." You can ignore occasional failures. If every attempt fails, you get the port-forwarding advice as before.
@@ -440,11 +444,11 @@ A full hosting cache is labelled *"Full is normal here"* rather than coloured,
 because a cache is supposed to fill. The practical rule: if you learned to
 ignore red on the dashboard, unlearn it. Red now means something.
 
-**"Version mismatch" on the dashboard.** If a gateway refuses your node because the gateway runs a newer Freenet version, the dashboard shows your version, the version the gateway requires, and a command to install it: `cargo install --force freenet --version X.Y.Z`. Since v0.2.165, the command appears only when both your version and the gateway's are normal version numbers, such as `0.2.166` or `1.2.3-rc.1`, of at most 64 characters, and the gateway's version is newer than yours. If the gateway sends anything else, for example extra text after the version, the dashboard says "the gateway reported a version this node could not read. Update Freenet to the latest release." and shows no command. In that case, update the way you normally do: let auto-update run, or install the latest release. Do not type in a version or other text taken from a gateway's message. If the peer's version is older than yours, the dashboard says the peer "runs an incompatible version" and does not tell you to install anything. From v0.2.165 on, a node reports a connection failure with the cause "remote reported an unrecognised protocol version" when a peer sends an unreadable version. It also keeps only the first 64 characters of any other error text a peer sends.
+**"Version mismatch" on the dashboard.** If a gateway refuses your node because the gateway runs a newer Freenet version, the node logs "Version incompatibility with gateway", followed by your version and the gateway's version. The dashboard shows your version and the version the gateway requires. Since v0.2.178 the dashboard then says: "Freenet normally updates itself. To update now, run `freenet update`, or download the latest from freenet.org." The log gives the same advice in its own words. A source-build command follows, on a line starting "If you built Freenet from source:". On the dashboard it is `cargo install --force freenet --version X.Y.Z`. In the log it is `git pull && cargo install --path crates/core`. Use these only if you built Freenet from source with cargo. If you used the installer, the service, Docker or Nix, ignore them. Before v0.2.178 both the log and the dashboard told everyone to use `cargo install`. Since v0.2.165, the dashboard command appears only when both your version and the gateway's are normal version numbers, such as `0.2.166` or `1.2.3-rc.1`, of at most 64 characters, and the gateway's version is newer than yours. If the gateway sends anything else, for example extra text after the version, the dashboard says "the gateway reported a version this node could not read. Freenet normally updates itself; to update now, run `freenet update`, or download the latest from freenet.org." It shows no command in that case. (Before v0.2.178 this message read "Update Freenet to the latest release.") Do not type in a version or other text taken from a gateway's message. Since v0.2.178 the status card and the notice at the top of the Apps tab read "Version mismatch: this Freenet is older than the network needs. It normally updates itself; to update now, run freenet update, or download the latest from freenet.org." Before that they read "Version mismatch: update required". If the peer's version is older than yours, the dashboard says the peer "runs an incompatible version" and does not tell you to install anything. From v0.2.165 on, a node reports a connection failure with the cause "remote reported an unrecognised protocol version" when a peer sends an unreadable version. It also keeps only the first 64 characters of any other error text a peer sends. There is nothing to configure.
 
 **Dashboard framing and slow apps (since v0.2.170).** Other websites can no longer show your dashboard inside a frame (`X-Frame-Options: DENY`, `frame-ancestors 'none'`). This stops a page from tricking you into clicking dashboard buttons. Opening `http://127.0.0.1:7509/` directly works as before. Each app connected to the local API can now have at most 1024 replies waiting. If an app stops reading and its queue fills, the node closes that one connection and logs a WARN such as "Dropping slow WebSocket client: response queue full" (or "... during subscription setup") or "Dropping slow HTTP client whose response queue is full". Other apps are not affected. The dropped app must reconnect.
 
-**No false "update required" from older peers (since v0.2.165).** Before v0.2.165, a peer still running an older release could refuse a connection from your up-to-date node. When that happened, the dashboard status card could say *"update required"* and offer a `cargo install` command for that *older* version, and the refusal could turn your node's health to trouble. Your node did not need updating, and running that command would have downgraded it. Since v0.2.165 the dashboard shows a version mismatch ("update required") only when the peer that refused you runs a newer version than yours. A refusal from an older peer appears as an ordinary connection failure, for example *"peer runs an outdated version 0.2.117 and refused this connection"* or *"peer runs an incompatible version 0.2.117 (this node runs 0.2.165)"*, and on its own it no longer turns health to trouble. Your node keeps connecting to other peers as before, and the refusal does not trigger an auto-update. There is nothing to configure. If you see "update required" on v0.2.165 or later, check the version it names. It should be newer than the one `freenet --version` prints. If it is, update your node as described in the manual's update instructions.
+**No false "update required" from older peers (since v0.2.165).** Before v0.2.165, a peer still running an older release could refuse a connection from your up-to-date node. When that happened, the dashboard status card could say *"update required"* and offer a `cargo install` command for that *older* version, and the refusal could turn your node's health to trouble. Your node did not need updating, and running that command would have downgraded it. Since v0.2.165 the dashboard shows a version mismatch (worded "update required" before v0.2.178) only when the peer that refused you runs a newer version than yours. A refusal from an older peer appears as an ordinary connection failure, for example *"peer runs an outdated version 0.2.117 and refused this connection"* or *"peer runs an incompatible version 0.2.117 (this node runs 0.2.165)"*, and on its own it no longer turns health to trouble. Your node keeps connecting to other peers as before, and the refusal does not trigger an auto-update. There is nothing to configure. If you see a version mismatch on v0.2.165 or later, check the version it names. It should be newer than the one `freenet --version` prints. If it is, run `freenet update` or download the latest release from freenet.org.
 
 If you skipped the service, you can run a node in the foreground:
 
@@ -589,7 +593,9 @@ If you run a node that many people reach through a reverse proxy: a single deleg
 
 **Back and Forward work properly inside apps (since v0.2.172).** Before v0.2.172, if you moved between pages inside one Freenet app and pressed your browser's Back button, the app page went back but the address bar kept showing the later address, and the Forward step was lost. Since v0.2.172, Back and Forward move the page and the address bar together, one step at a time. The address bar now also keeps the page's own `?…` parameters, so reloading it or bookmarking it brings you back to the same page. The node's internal routing and access-token parameters are removed from what the address bar shows. You don't need to change anything. In the rare case that the browser refuses the shell's in-place navigation, the console shows `freenet shell: location.replace on the app frame failed; falling back to iframe.src, Back may step the frame only`, and Back may then step only the app content. Please report it if you see this.
 
-### 4.1 When an app asks to run in the background
+**Apps can stop following a contract (since v0.2.178).** An app on your machine can now tell your node it no longer wants updates for a contract without closing its connection. Before v0.2.178 the node answered such a request with "unsupported contract operation: this node does not support the requested operation type", and the app kept the subscription until it disconnected. Now the node stops sending that app updates for the contract and frees one of the app's subscription slots. Each app connection can hold up to 500 subscriptions. Past that, new ones are refused with an error that contains "per-client subscription limit (500) reached". If nothing else on your node still uses the contract, your node also stops following it on the network, which saves update traffic. There is nothing to configure. Apps built against an older freenet-stdlib simply do not send this request.
+
+### 4.1 When an app asks to run in the background <span class="badge badge-upd">UPDATED</span>
 
 Normally the private half of an app — its delegate — runs only while the app is
 open. From **v0.2.138** an app can ask to keep running with **no tab open**: a
@@ -617,6 +623,14 @@ That distinction is what makes "once" mean once:
 **Reviewing and revoking.** `/permission/apps`, linked from the dashboard's
 *Apps and permissions* card, lists every grant and revokes any of them. Nothing
 is permanent because you clicked once.
+
+**Location for apps (since v0.2.178).** Before v0.2.178, a Freenet app could never find out your location, because the browser always refused it. Since v0.2.178, when an app asks for your location, Freenet (not the app) shows a bar at the bottom of the page: "This app wants to know your location." Choose one:
+
+- **Allow while this tab is open**: the app can use your location until you close or reload the tab.
+- **Always allow this app**: remembered in this browser until you revoke it. Hosted nodes and custom domains do not offer this option.
+- **Deny**: the app gets no location, and you are not asked again for 24 hours (1 hour on hosted nodes and custom domains).
+
+After you allow it, your browser may also ask for location permission for the node's address. Your choices are stored in this browser, not on the node, so a different browser or computer will ask again. To review them, open `/permission/apps` and see the **Location** section. Revoke there stops an app that is using your location at once, and it will ask again next time. Clearing a Deny lets the app ask again. If an app keeps putting the bar up and taking it down without an answer, the page stops asking and the app is told that your position is unavailable. This lasts until you reload the page, until 10 minutes have passed since the app last took the bar down, or until another tab chooses Always allow or clears the Deny. The bar ignores clicks that come too quickly after it appears or while the page is fullscreen. If that happens, a short hint explains why. Click again. There is nothing to configure.
 
 **From v0.2.139 a granted app can also run on a schedule.** Until this release
 the permission meant two specific moments: once when the app was installed, and
@@ -797,7 +811,7 @@ that is the contract id, which is case-sensitive.
 
 # Part III — Operating Your Node
 
-## 5. The Service: Day-to-Day Control <span class="badge badge-upd">UPDATED</span>
+## 5. The Service: Day-to-Day Control
 
 All service management goes through `freenet service …`. On Linux these commands
 drive systemd (user service by default; add `--system` everywhere if you
@@ -836,7 +850,7 @@ while on a laptop, for example.
 
 ## 6. Configuration
 
-### 6.1 Where things live (Linux) <span class="badge badge-upd">UPDATED</span>
+### 6.1 Where things live (Linux)
 
 | What | Default location |
 |---|---|
@@ -881,8 +895,8 @@ Every option can be given as a CLI flag or an environment variable:
 | `--max-hosting-storage` | follows the disk budget (since v0.2.173) | Optional cap on contract state kept on disk. If you leave it unset, state may use the disk budget minus what WASM code and the compile cache take, with a 16 MiB floor. The disk budget is the smaller of `--hosting-disk-pct` (default 0.5) of the disk space available to Freenet (Freenet's own usage plus free space on the data-dir mount) and `--max-hosting-disk` (default 5 GiB on a desktop peer, 32 GiB on a gateway or hosted-mode server, since v0.2.175). Set this only to hold state below that. Before v0.2.173 the default was RAM ÷ 8, clamped 128 MiB–1 GiB (§17). |
 | `--hosting-mem-share` (`HOSTING_MEM_SHARE`) | ignored since v0.2.173 | Deprecated and hidden. Hosting RAM is always one eighth of the machine's RAM or cgroup / `MemoryMax` limit (never the desktop 512 MiB limit), at least 64 MiB. A value other than the default makes the node log a WARN at startup: "--hosting-mem-share is deprecated and ignored (#6636); resident hosting memory ceiling is sized automatically at 1/8 of the host/cgroup memory limit". Remove it from your config and service files; it will be removed in a later release. |
 | `--max-blocking-threads` | 2×CPU (4–32) | Threads for blocking work such as WASM execution. Since v0.2.172 an ordinary peer also runs at most 4 async worker threads (§17). |
-| `--telemetry-enabled[=true\|false]` (`FREENET_TELEMETRY_ENABLED`) | on during alpha | Sends operation timing and network topology to the project's dashboard. Contract content is never included. Since v0.2.177, `--telemetry-enabled=false` turns it off (see the note below). |
-| `--telemetry-endpoint` (`FREENET_TELEMETRY_ENDPOINT`) | `http://telemetry.freenet.org:4318` | Where that telemetry goes (see the note below). |
+| `--telemetry-enabled[=true\|false]` (`FREENET_TELEMETRY_ENABLED`) | `false` (since v0.2.178) | Sends your node's public IP address and port, public key, peer connections, contract keys, OS/architecture, version and operation timings to the public dashboard at telemetry.freenet.org. Contract content is never included. See the notes below. |
+| `--telemetry-endpoint` (`FREENET_TELEMETRY_ENDPOINT`) | `https://telemetry.freenet.org` (since v0.2.178) | Where that telemetry goes. |
 | `--otel-telemetry-enabled` (`FREENET_OTEL_TELEMETRY_ENABLED`) | `false` | Export **your own** node's metrics to **your own** OpenTelemetry collector (§19). Entirely separate from `--telemetry-enabled`. |
 | `FREENET_ROUTING_HIERARCHICAL` | *(obsolete)* | **No effect since v0.2.142.** The hierarchical estimator always routes, and the older routing stack this switch used to select has been removed, so there is no longer a way back to it. A node that still sets the variable logs a warning saying so. Remove it from your environment or unit file. |
 | `FREENET_ROUTING_LOSS_PRICING` | on | Set to `0`, `false`, `no` or `off` to make routing ignore measured packet loss and stop preferring lossy connections when dropping one (since v0.2.174). Loss is still measured and reported. While it is off, the node logs a startup warning that begins "FREENET_ROUTING_LOSS_PRICING is set off: routing ignores measured packet loss". An empty value counts as unset. Any other value leaves the feature on and logs a warning. Use it only as an emergency switch. |
@@ -899,11 +913,26 @@ Every option can be given as a CLI flag or an environment variable:
 > node stores the resolved endpoint in `config.toml`, and on the first start
 > after upgrading it recognizes the old default and re-derives the new one. An
 > endpoint you set yourself, by flag, environment variable, or by hand in the
-> file, is left alone.
+> file, is left alone. Since v0.2.178 the default is `https://telemetry.freenet.org`
+> (see the next note).
+
+**Telemetry is off by default and goes over HTTPS (since v0.2.178).** Before v0.2.178, telemetry was on unless you turned it off, and it went over plain HTTP to `http://telemetry.freenet.org:4318`. Since v0.2.178 it is off unless you turn it on, and when it is on it goes to `https://telemetry.freenet.org`.
+
+Upgrading turns telemetry off for most existing nodes. Older releases wrote `telemetry-enabled = true` into every `config.toml`, whether or not you chose it. Since v0.2.178 that line counts as unset, so telemetry goes off. If you answered yes to the installer's telemetry question, your file also holds `telemetry-prompted = true` and telemetry stays on. An old plain-HTTP endpoint (`http://telemetry.freenet.org:4318` or `http://nova.locut.us:4318`) in a file written by an older release also counts as unset, so the node moves to HTTPS. A plain-HTTP endpoint you set on v0.2.178 or later is kept.
+
+At startup the log says either "Telemetry reporting is off. Turn it on with --telemetry-enabled, FREENET_TELEMETRY_ENABLED=true, or in the node dashboard." or "Telemetry reporting enabled (turn off with --telemetry-enabled=false, FREENET_TELEMETRY_ENABLED=false, or in the node dashboard)".
+
+You can turn telemetry on in three ways:
+
+- **Installer.** `install.sh` and `install.ps1` ask "Share node telemetry? [y/N]". The answer defaults to no, and you are asked only once. Set `FREENET_TELEMETRY_ENABLED=true` or `false` to answer without the question.
+- **Dashboard.** The dashboard has a **Node telemetry** card with Off and On buttons. Until you choose, it also shows a one-time prompt, "Telemetry is now off by default…", with *Share telemetry* and *Keep off*. Your choice is saved to `config.toml`, but it takes effect only after you restart Freenet: the card says "Restart Freenet to start sending telemetry" (or "…to stop sending telemetry"). If a command-line flag or `FREENET_TELEMETRY_ENABLED` sets telemetry, the card says so, because that setting overrides `config.toml` at startup. A hosted node does not offer these controls.
+- **Flag or environment variable.** Use `--telemetry-enabled` or `FREENET_TELEMETRY_ENABLED=true`, as before.
+
+If you run your own `telemetry-endpoint` receiver, nothing changes for you.
 
 **Telemetry uploads are compressed (since v0.2.168).** With `telemetry-enabled` on, the node now gzip-compresses each batch it sends to the telemetry endpoint and sends it with the header `Content-Encoding: gzip`, so uploads use much less bandwidth. The node also no longer sends two kinds of event the project's collector was already throwing away: `ignored` and `transfer_started`. These are now dropped on the node before they are queued, so they no longer count against the node's telemetry rate limit and cannot crowd out events that matter. The dashboard shows the same data as before, and there is nothing to configure. If you set `telemetry-endpoint` to a receiver of your own, it must accept gzip-encoded OTLP/HTTP JSON. The standard OpenTelemetry Collector does. This change does not affect your own OpenTelemetry export (`otel-telemetry-enabled`).
 
-**Telemetry names your node by its public address once known (since v0.2.169).** With `telemetry-enabled` on (the default during alpha), the telemetry events your node sends to the project dashboard are labelled with your node's peer id: its public key plus an address. Before v0.2.169, some recurring events built that label once at startup: the per-minute message-mix rollups, the RTT and reference-ping reports, and the join-version report. On an ordinary (non-gateway) node the label then held the listening address, usually `0.0.0.0:<port>`, for the whole run. Since v0.2.169 these events read the label each time they are sent. They use the external address your node has learned, as its other telemetry events already did, and if that address changes the label follows. Events sent before the node learns its address still show the listening address. This includes the one-time startup events `auto_update_state` and `quic_breaker_start`. Contract content is never included. There is nothing to configure. To send none of this, set `telemetry-enabled = false`.
+**Telemetry names your node by its public address once known (since v0.2.169).** With `telemetry-enabled` on (off by default since v0.2.178), the telemetry events your node sends to the project dashboard are labelled with your node's peer id: its public key plus an address. Before v0.2.169, some recurring events built that label once at startup: the per-minute message-mix rollups, the RTT and reference-ping reports, and the join-version report. On an ordinary (non-gateway) node the label then held the listening address, usually `0.0.0.0:<port>`, for the whole run. Since v0.2.169 these events read the label each time they are sent. They use the external address your node has learned, as its other telemetry events already did, and if that address changes the label follows. Events sent before the node learns its address still show the listening address. This includes the one-time startup events `auto_update_state` and `quic_breaker_start`. Contract content is never included. There is nothing to configure. To send none of this, set `telemetry-enabled = false`.
 
 **Large QUIC transfers are reported in more detail (since v0.2.173).** With `telemetry-enabled` on, a QUIC transfer of 256 KiB or more is now reported as `transfer_completed_large` instead of `transfer_completed`, with extra figures about that hop from your side (round-trip times; on the sending side congestion, loss and bandwidth-limit holds; flow-control block counts on both sides). A failed one stays `transfer_failed`, now with the same figures and `fell_back_to_udp`. Contract content is never included; if you run your own `telemetry-endpoint` receiver, expect the new event name.
 
@@ -911,7 +940,7 @@ Every option can be given as a CLI flag or an environment variable:
 
 **GET lost-route waits are counted (since v0.2.176).** With `telemetry-enabled` on, the `router_snapshot` event carries four more running totals. A local GET can stop because the peer it was routed through dropped off, and the node then waits for that peer to come back. The totals count waits started (`get_lost_route_waits_started_total`), peer came back (`get_lost_route_wait_peer_back_total`), peer did not (`get_lost_route_wait_not_back_total`), and GET succeeded after a wait (`get_lost_route_wait_success_total`). They contain no addresses and no contract content. If you run your own receiver, treat these fields as optional, because older nodes do not send them.
 
-**Telemetry can be turned off with the flag (since v0.2.177).** `--telemetry-enabled=false` turns project telemetry off, and `--telemetry-enabled` alone turns it on. Write the value with `=`; `--telemetry-enabled false` does not work. The flag works before or after the subcommand, so `freenet --telemetry-enabled=false network` works too. Before v0.2.177 the flag took no value, so `=false` was rejected, and `telemetry-enabled = false` in `config.toml` always won, even over the flag or `FREENET_TELEMETRY_ENABLED=true`. Now the order is: command line or environment for that run, then the config file, then the default (on during alpha). Turning telemetry off with the flag or environment variable is saved to `config.toml`. Turning it on that way applies only to that run and never replaces `telemetry-enabled = false` in the file. If you also run v0.2.176 or older, use `FREENET_TELEMETRY_ENABLED=false` or `telemetry-enabled = false`, which every release accepts.
+**Telemetry can be turned off with the flag (since v0.2.177).** `--telemetry-enabled=false` turns project telemetry off, and `--telemetry-enabled` alone turns it on. Write the value with `=`; `--telemetry-enabled false` does not work. The flag works before or after the subcommand, so `freenet --telemetry-enabled=false network` works too. Before v0.2.177 the flag took no value, so `=false` was rejected, and `telemetry-enabled = false` in `config.toml` always won, even over the flag or `FREENET_TELEMETRY_ENABLED=true`. Now the order is: command line or environment for that run, then the config file, then the default (off by default since v0.2.178). Turning telemetry off with the flag or environment variable is saved to `config.toml`. Turning it on that way applies only to that run and never replaces `telemetry-enabled = false` in the file. If you also run v0.2.176 or older, use `FREENET_TELEMETRY_ENABLED=false` or `telemetry-enabled = false`, which every release accepts.
 
 **Telemetry fixes and new fields (since v0.2.177).** These only matter if telemetry is on or you run your own `telemetry-endpoint` receiver.
 
@@ -1008,7 +1037,7 @@ To keep your data on UDP, set `quic-data-percent = 0` (or `transport-quic = "sha
 
 *For every node.* On a node that sends data on QUIC, which includes a stock node on the release's ramp, a trip moves its data back to UDP for the cooldown: 24 hours on a peer, 15 minutes to 4 hours on a gateway. Clean stops, auto-update restarts and the macOS tray app's own Restart/Stop/Quit/update never trip it. An unreadable marker file keeps QUIC off for that run only. `quic-ignore-crash-breaker = true` (`--quic-ignore-crash-breaker`, `FREENET_QUIC_IGNORE_CRASH_BREAKER=1`) overrides the breaker everywhere. A flag or environment value is saved to `config.toml` and stays until you remove it there; since v0.2.175 only if it differs from the default. Starting with the override set erases the trip, so removing the override later does not bring the cooldown back.
 
-**What the startup report includes (since v0.2.160).** With `telemetry-enabled` on (the default during alpha), the node now tells the project dashboard at each start which git commit your binary was built from, and whether it was built from modified ("dirty") source. Before v0.2.160 these two fields were always empty. A build that cannot work out its commit leaves both empty. A `cargo install freenet` build takes its commit from the crates.io package metadata, so it is no longer reported as dirty when unpacked inside another git checkout. The `freenet` binary also sends one `auto_update_state` report at each start. It says whether auto-update is off, how many update attempts have failed and whether updates are locked out, which version is held back and why, how long until it is retried, whether today's download budget is used up, and whether failed installs have stopped further installs. Text fields are cut to 120 characters. A node embedded as a library sends no such report. It contains no peer addresses and no contract content. To send none of this, set `telemetry-enabled = false`.
+**What the startup report includes (since v0.2.160).** With `telemetry-enabled` on (off by default since v0.2.178), the node now tells the project dashboard at each start which git commit your binary was built from, and whether it was built from modified ("dirty") source. Before v0.2.160 these two fields were always empty. A build that cannot work out its commit leaves both empty. A `cargo install freenet` build takes its commit from the crates.io package metadata, so it is no longer reported as dirty when unpacked inside another git checkout. The `freenet` binary also sends one `auto_update_state` report at each start. It says whether auto-update is off, how many update attempts have failed and whether updates are locked out, which version is held back and why, how long until it is retried, whether today's download budget is used up, and whether failed installs have stopped further installs. Text fields are cut to 120 characters. A node embedded as a library sends no such report. It contains no peer addresses and no contract content. To send none of this, set `telemetry-enabled = false`.
 
 **`allowed-host` on a loopback bind (since v0.2.155).** When the node's API listens only on localhost (the default), it no longer adds the addresses the machine's hostname resolves to (such as its LAN address) to the accepted `Host` names. This skips a blocking hostname lookup at startup, which kept the API from listening for about 35 seconds on one macOS 26 machine. If you reach a loopback-bound node through a forwarder that keeps the original `Host` header (for example `192.168.1.20:7509`), add that address with `--allowed-host 192.168.1.20` (it can be given more than once). Otherwise the node rejects those requests.
 
@@ -1186,7 +1215,7 @@ The self-check is designed so that **every failing step points at a fix**:
 - Anything you can't classify → generate a diagnostic report (§10) and ask for
   help (§12).
 
-## 10. Diagnostic Reports <span class="badge badge-upd">UPDATED</span>
+## 10. Diagnostic Reports
 
 When you need help — or want a snapshot of node health for your own records —
 generate a diagnostic report:
@@ -1346,7 +1375,7 @@ hand-run with `freenet network`) do not auto-update at all — see §14.3. And
 
 **Update refused with "Refusing to install" (since v0.2.168).** Since v0.2.168, `freenet update` and auto-update check a release more strictly before installing it. The release information GitHub returns must be for exactly the version requested. The new version must be newer than the one you run. The downloaded `freenet` binary must report that same version when it is run. The archive may not contain links, and the binary must be a regular file. If any check fails, nothing is installed and the log shows one of: `Release tag mismatch: requested vX, API returned vY. Refusing to install.`, `Refusing non-upgrade install: target version X is not newer than current version Y.`, `Downloaded binary version mismatch: expected X, got Y. Refusing to install.`, or a line starting `Security error:`. Your node keeps running its current version. Some of these failures count toward the same install-failure limit as a bad checksum or signature: the version checks and the check on the extracted binary. Repeated ones stop further install attempts for a while. Other failures, such as a tag mismatch or an archive that contains links, are treated as temporary and retried after the normal cooldown. On a normal network you will never see them. If you do, a proxy, mirror or something else between you and GitHub may be serving the wrong files. Capture a report (§10) and ask for help (§12). `freenet update --force` skips only the "not newer" check, for a deliberate reinstall. It does not skip the other checks. There is nothing to configure.
 
-### 11.4 No peers / can't join the network <span class="badge badge-upd">UPDATED</span>
+### 11.4 No peers / can't join the network
 
 0. **Check your version first** (v0.2.133): the transport handshake enforces a
    minimum compatible version, so a node that is too far out of date is
@@ -1380,7 +1409,7 @@ The node raises its own file-descriptor limit at startup to the kernel hard
 limit automatically. If you still see `EMFILE`/fd errors on an unusual setup,
 raise the hard limit for the service (systemd: `LimitNOFILE=`), then restart.
 
-### 11.6 Disk usage growing <span class="badge badge-upd">UPDATED</span>
+### 11.6 Disk usage growing
 
 Hosted contract state is bounded by the disk budget (by default half the
 disk space available to Freenet, since v0.2.173, capped at 5 GiB on a desktop
@@ -1448,7 +1477,7 @@ Until v0.2.172, unused contracts were dropped after 7 days once enough closer pe
 **Damaged contract or delegate index (since v0.2.177).** Up to v0.2.176, one damaged entry in the contract index (or the delegate index) made the node discard that whole index at startup, with a WARN such as "Failed to load contract index from ReDb: ..." (or "Failed to load delegate index from ReDb: ..."). Every stored contract (or delegate) then looked missing. Since v0.2.177 the node loads the good entries and skips only damaged ones, with a WARN "Skipped corrupted contract index rows while loading the contract index" (or the delegate equivalent). `skipped=` gives the count, and `rows=` lists up to 16 as hex keys with their value sizes, then ", and N more". Only those items are unavailable. The entries are not deleted; storing the item again replaces them. If the warning keeps coming back, check the disk that holds your data directory.
 
 
-### 11.7 An app loads, but parts of it are missing <span class="badge badge-upd">UPDATED</span>
+### 11.7 An app loads, but parts of it are missing
 
 Since v0.2.137 an app asset your node cannot serve comes back as a plain **404**
 instead of a 500 carrying an operating-system error message in the page. That is
@@ -1778,7 +1807,7 @@ same page.
 
 # Part VII — Advancing: Power Use
 
-## 16. Secrets: Protecting Your Keys and Private Data <span class="badge badge-upd">UPDATED</span>
+## 16. Secrets: Protecting Your Keys and Private Data
 
 Delegates keep your private data (identity keys, chat-room keys, credentials)
 **encrypted at rest** on your node. The design in one paragraph: every secret is
@@ -1848,7 +1877,7 @@ Run `freenet secrets kek-status --secrets-dir <path>` to see the state: `matches
 
 Full operator documentation: `docs/secrets-at-rest.md` in the source repository.
 
-## 17. Storage and Resource Tuning <span class="badge badge-upd">UPDATED</span>
+## 17. Storage and Resource Tuning
 
 Your node hosts a share of the network's contract state. Three dials bound it:
 
@@ -1952,7 +1981,7 @@ The defaults are deliberately conservative: a stock node donates a bounded,
 predictable amount of your disk and memory. Raising the budgets makes your node
 a more valuable network citizen; it never grows unbounded either way.
 
-## 18. First Steps as a Developer <span class="badge badge-upd">UPDATED</span>
+## 18. First Steps as a Developer
 
 Everything on Freenet — every app, every chat room — is contracts plus
 delegates plus a web front-end, and the tooling is a single CLI:
@@ -2224,7 +2253,7 @@ service but keep the binary (e.g. switching to hand-run mode), use
 
 # Appendices
 
-## Appendix A — CLI Quick Reference <span class="badge badge-upd">UPDATED</span>
+## Appendix A — CLI Quick Reference
 
 | Command | One-liner |
 |---|---|
@@ -2299,6 +2328,7 @@ the *current* revision are additionally badged inline throughout the text.
 
 | Manual rev | Date | Freenet version | What changed |
 |---|---|---|---|
+| **1.38** | 2026-12-16 | 0.2.178 | Telemetry becomes opt-in over HTTPS (off after upgrade for most nodes); per-app location consent; install.sh verifies signatures with ssh-keygen; apps can unsubscribe; version-mismatch advice no longer says `cargo install` |
 | **1.37** | 2026-12-13 | 0.2.177 | Report uploads need confirmation and redact the config; `--telemetry-enabled=false` works and config `true` is honoured; `freenet local` keeps its own config; not-found backoff for GET/SUBSCRIBE; delegate output scoped per app; limits on contract logs, delegate secrets and parameters; clearer installer output |
 | **1.36** | 2026-12-10 | 0.2.175–0.2.176 | Dashboard opens on Apps (status under Diagnostics); desktop peers cap hosted disk at 5 GiB; compile isolation on by default; `config.toml` keeps only chosen settings; Linux service auto-starts; auto-update opt-out honoured after exit; broadcast budget 2% of upload cap; many memory and DoS bounds |
 | **1.35** | 2026-12-08 | 0.2.174 | systemd MemoryMax sized per machine (2–4 GiB); new exit code 46 for a dead update checker; large site updates no longer vanish; dead peer entries freed; packet loss priced into routing; compile cache pruned before contracts; empty `gateways.toml` warned; unwritable lockout files replaced |
@@ -2338,8 +2368,19 @@ the *current* revision are additionally badged inline throughout the text.
 | **1.1** | 2026-09-05 | 0.2.133 | First living revision: Docker install, macOS app, version-floor warning, bounded logs, memory-aware budgets, dashboard growth, `fdev verify-merge`, backup guidance. Full delta ledger below. |
 | **1.0** | 2026-08-25 | 0.2.123 | Initial full manual: concepts, install, operations, ten-step self-check, troubleshooting, auto-update & rollback, secrets, tuning, developer intro, appendices. |
 
-**Revision 1.37 delta ledger** (every badge in *this* edition traces to a row
+**Revision 1.38 delta ledger** (every badge in *this* edition traces to a row
 here; "driver" names the upstream release or marks the change as editorial):
+
+| Section | Badge | Change | Driver |
+|---|---|---|---|
+| §2.2 Recommended install | UPDATED | install.sh verifies with `ssh-keygen` when OpenSSL 3 is missing; loud "NOT verified" warning otherwise | v0.2.178 |
+| §3 Dashboard | UPDATED | Version-mismatch advice no longer tells everyone to `cargo install` | v0.2.178 |
+| §4 Using applications | UPDATED | Apps can unsubscribe and free a subscription slot | v0.2.178 |
+| §4.1 App permissions | UPDATED | Per-app location consent (while open / always / deny), revocable at `/permission/apps` | v0.2.178 |
+| §6.2 Options | UPDATED | Telemetry opt-in (default off) over HTTPS; upgrade turns it off for most nodes; installer prompt and dashboard card | v0.2.178 |
+
+**Revision 1.37 delta ledger** (historical — these badges are no longer shown
+inline; kept so each edition's changes stay on the record):
 
 | Section | Badge | Change | Driver |
 |---|---|---|---|
@@ -2786,37 +2827,38 @@ inline; kept so each edition's changes stay on the record):
 <div class="growth-row"><span class="growth-label">rev 1.4</span><span class="growth-bar" style="width:60%">19 sections (+1 subsection) + 5 appendices · 7 updated, 1 new</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.5</span><span class="growth-bar" style="width:61%">19 sections (+2 subsections) + 5 appendices · 3 updated, 1 new</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.6</span><span class="growth-bar" style="width:62%">19 sections (+3 subsections) + 5 appendices · 3 updated, 1 new</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.7</span><span class="growth-bar" style="width:64%">19 sections (+3 subsections) + 5 appendices · 3 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.8</span><span class="growth-bar" style="width:65%">19 sections (+4 subsections) + 5 appendices · 3 updated, 1 new</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.7</span><span class="growth-bar" style="width:63%">19 sections (+3 subsections) + 5 appendices · 3 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.8</span><span class="growth-bar" style="width:64%">19 sections (+4 subsections) + 5 appendices · 3 updated, 1 new</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.9</span><span class="growth-bar" style="width:66%">19 sections (+4 subsections) + 5 appendices · 3 updated</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.10</span><span class="growth-bar" style="width:67%">19 sections (+4 subsections) + 5 appendices · 2 updated</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.11</span><span class="growth-bar" style="width:68%">19 sections (+4 subsections) + 5 appendices · 3 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.12</span><span class="growth-bar" style="width:70%">19 sections (+4 subsections) + 5 appendices · 2 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.13</span><span class="growth-bar" style="width:71%">19 sections (+4 subsections) + 5 appendices · 4 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.12</span><span class="growth-bar" style="width:69%">19 sections (+4 subsections) + 5 appendices · 2 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.13</span><span class="growth-bar" style="width:70%">19 sections (+4 subsections) + 5 appendices · 4 updated</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.14</span><span class="growth-bar" style="width:72%">19 sections (+5 subsections) + 5 appendices · 4 updated, 1 new</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.15</span><span class="growth-bar" style="width:73%">19 sections (+5 subsections) + 5 appendices · 2 updated</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.16</span><span class="growth-bar" style="width:74%">19 sections (+5 subsections) + 5 appendices · 2 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.17</span><span class="growth-bar" style="width:76%">19 sections (+5 subsections) + 5 appendices · 5 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.18</span><span class="growth-bar" style="width:77%">19 sections (+5 subsections) + 5 appendices · 3 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.17</span><span class="growth-bar" style="width:75%">19 sections (+5 subsections) + 5 appendices · 5 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.18</span><span class="growth-bar" style="width:76%">19 sections (+5 subsections) + 5 appendices · 3 updated</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.19</span><span class="growth-bar" style="width:78%">19 sections (+5 subsections) + 5 appendices · 4 updated</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.20</span><span class="growth-bar" style="width:79%">19 sections (+6 subsections) + 5 appendices · 4 updated, 1 new</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.21</span><span class="growth-bar" style="width:81%">19 sections (+6 subsections) + 5 appendices · 2 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.22</span><span class="growth-bar" style="width:82%">19 sections (+6 subsections) + 5 appendices · 3 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.23</span><span class="growth-bar" style="width:83%">19 sections (+6 subsections) + 5 appendices · 4 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.24</span><span class="growth-bar" style="width:84%">19 sections (+6 subsections) + 5 appendices · 3 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.21</span><span class="growth-bar" style="width:80%">19 sections (+6 subsections) + 5 appendices · 2 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.22</span><span class="growth-bar" style="width:81%">19 sections (+6 subsections) + 5 appendices · 3 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.23</span><span class="growth-bar" style="width:82%">19 sections (+6 subsections) + 5 appendices · 4 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.24</span><span class="growth-bar" style="width:83%">19 sections (+6 subsections) + 5 appendices · 3 updated</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.25</span><span class="growth-bar" style="width:85%">19 sections (+6 subsections) + 5 appendices · 2 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.26</span><span class="growth-bar" style="width:87%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.27</span><span class="growth-bar" style="width:88%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.28</span><span class="growth-bar" style="width:89%">19 sections (+6 subsections) + 5 appendices · 8 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.29</span><span class="growth-bar" style="width:90%">19 sections (+6 subsections) + 5 appendices · 10 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.26</span><span class="growth-bar" style="width:86%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.27</span><span class="growth-bar" style="width:87%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.28</span><span class="growth-bar" style="width:88%">19 sections (+6 subsections) + 5 appendices · 8 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.29</span><span class="growth-bar" style="width:89%">19 sections (+6 subsections) + 5 appendices · 10 updated</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.30</span><span class="growth-bar" style="width:91%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.31</span><span class="growth-bar" style="width:93%">19 sections (+6 subsections) + 5 appendices · 7 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.32</span><span class="growth-bar" style="width:94%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.33</span><span class="growth-bar" style="width:95%">19 sections (+6 subsections) + 5 appendices · 14 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.34</span><span class="growth-bar" style="width:96%">19 sections (+6 subsections) + 5 appendices · 9 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.35</span><span class="growth-bar" style="width:98%">19 sections (+6 subsections) + 5 appendices · 13 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.36</span><span class="growth-bar" style="width:99%">19 sections (+6 subsections) + 5 appendices · 17 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.37</span><span class="growth-bar" style="width:100%">19 sections (+6 subsections) + 5 appendices · 14 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.31</span><span class="growth-bar" style="width:92%">19 sections (+6 subsections) + 5 appendices · 7 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.32</span><span class="growth-bar" style="width:93%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.33</span><span class="growth-bar" style="width:94%">19 sections (+6 subsections) + 5 appendices · 14 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.34</span><span class="growth-bar" style="width:95%">19 sections (+6 subsections) + 5 appendices · 9 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.35</span><span class="growth-bar" style="width:96%">19 sections (+6 subsections) + 5 appendices · 13 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.36</span><span class="growth-bar" style="width:98%">19 sections (+6 subsections) + 5 appendices · 17 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.37</span><span class="growth-bar" style="width:99%">19 sections (+6 subsections) + 5 appendices · 14 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.38</span><span class="growth-bar" style="width:100%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
 </div>
 
 *Reading the chart:* each future revision adds a row; the bar length is
@@ -2826,7 +2868,7 @@ listed in their rows to see exactly what to re-read.
 
 ---
 
-<p class="footer-note">Freenet User Manual rev 1.37 · covers Freenet v0.2.177 ·
+<p class="footer-note">Freenet User Manual rev 1.38 · covers Freenet v0.2.178 ·
 maintained in <code>docs/user-manual/</code> of
 <a href="https://github.com/freenet/freenet-core">freenet-core</a> ·
 online manual: <a href="https://freenet.org/resources/manual/">freenet.org/resources/manual</a></p>
