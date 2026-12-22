@@ -7,9 +7,9 @@
 <p class="cover-subtitle">Everything you need to install, use, check, fix, and grow with your Freenet node.</p>
 
 <table class="cover-meta">
-<tr><td>Manual revision</td><td><strong>1.39</strong></td></tr>
-<tr><td>Written against Freenet</td><td><strong>v0.2.179</strong></td></tr>
-<tr><td>Date</td><td><strong>2026-12-21</strong></td></tr>
+<tr><td>Manual revision</td><td><strong>1.40</strong></td></tr>
+<tr><td>Written against Freenet</td><td><strong>v0.2.180</strong></td></tr>
+<tr><td>Date</td><td><strong>2026-12-22</strong></td></tr>
 <tr><td>Source</td><td><code>docs/user-manual/</code> in freenet-core</td></tr>
 </table>
 </div>
@@ -153,6 +153,8 @@ The installer:
   otherwise installs a user service with *lingering* enabled so the node keeps
   running when you're logged out.
 
+On a runit machine (since v0.2.180) it does not set up a service itself; it prints the `sudo ... service install --system` command to run (see "runit service" below).
+
 **The installer checks the release signature (since v0.2.171).** `install.sh` and `install.ps1` download `SHA256SUMS.txt.sig` with the release. If it is missing they refuse to install ("SHA256SUMS.txt.sig is missing; refusing to install an unverified release."). Since v0.2.178 `install.sh` instead tries the ssh-keygen check below when the file cannot be downloaded; if it is not exactly 64 bytes they refuse with "SHA256SUMS.txt.sig has invalid length (N bytes, expected 64); refusing to install." When OpenSSL 3 or later is available (`install.sh` also looks in the usual Homebrew locations), they verify the signature against the Freenet release key built into the script. If it does not match, they stop with "Release signature verification failed for SHA256SUMS.txt ... refusing to install." Without OpenSSL 3, `install.ps1` prints "OpenSSL >= 3.0 not found on PATH; skipping ed25519 signature verification of SHA256SUMS.txt." and installs after checking only the SHA256 checksum. Before v0.2.178 `install.sh` did the same, for example on stock macOS, which ships LibreSSL. That message is gone from `install.sh`; see the next paragraph. On Windows the installer always refuses a current binary that has no Authenticode signature. It installs an older, unsigned release (from before v0.2.131) only when OpenSSL 3 has verified the manifest signature. The official Docker image build also stops if it cannot fetch and verify the signature.
 
 **install.sh verifies the signature without OpenSSL 3 (since v0.2.178).** Each release now also includes `SHA256SUMS.txt.sshsig`, an OpenSSH signature made with the same Freenet release key. `install.sh` checks `SHA256SUMS.txt.sig` when OpenSSL 3 is installed and the file downloaded. Otherwise it checks the `.sshsig` file with `ssh-keygen -Y verify`, which needs OpenSSH 8.1 or later. Stock macOS has it, and so do Debian 11+ and Ubuntu 20.04+. If `SHA256SUMS.txt.sig` cannot be downloaded, `install.sh` prints "Could not download SHA256SUMS.txt.sig for version X." and tries ssh-keygen instead of refusing. A successful check prints "Verified SHA256SUMS.txt.sshsig with ssh-keygen (OpenSSL >= 3.0 not found)." A signature that downloads but does not match, or a `.sig` that is not exactly 64 bytes, still stops the install, for example with "Release signature verification failed for SHA256SUMS.txt (checked SHA256SUMS.txt.sshsig with ssh-keygen). ... refusing to install." RHEL, Rocky and Alma 8 have an OpenSSH too old for this, so `install.sh` also uses the `openssl3` command from EPEL (`dnf install openssl3`).
@@ -175,18 +177,40 @@ If no verifier can run, `install.sh` prints a warning block that starts "!!! The
 - **Commands use the binary just installed.** The printed commands (start the service, `freenet network`, `freenet uninstall`) used to say plain `freenet`. That failed with "command not found" when `~/.local/bin` was not on your PATH yet, or ran an older copy (for example from `cargo install`) that came first on your PATH. Now the installer prints plain `freenet` only when `freenet` on your PATH is the binary it just installed. Otherwise it prints the full path, quoted if needed, for example `/home/alice/.local/bin/freenet network`. This also covers the Linux hint "Service installed! Start it with: ..." (or "Restart it with: ...") and the macOS hint "Service installed. Start it with: ...". The fallback uninstall command is on its own line after "If that does not work, use:". No printed command ends in a `# ...` comment any more, so each line pastes cleanly, also in zsh.
 - **PATH instructions name your install directory.** If the install directory is not on your PATH, the installer warns "<dir> is not in your PATH". Before v0.2.177 its instructions always named `~/.local/bin`, which was wrong if you set `FREENET_INSTALL_DIR`. Now they name the real directory. For bash and zsh it prints a command such as `echo 'export PATH="/opt/freenet/bin:$PATH"' >> ~/.bashrc`, then `source ~/.bashrc`. If the directory has spaces, quotes or other special characters, it prints the quoted line for you to add to `~/.bashrc` or `~/.zshrc` yourself. For fish it prints `fish_add_path` with the directory, quoted for fish when needed. For other shells it prints the `export PATH=...` line to add to your shell configuration. With the default directory the output is unchanged. If you installed to a custom directory with an older installer and copied its PATH line, check that your shell config names that directory.
 
-**Linux without systemd (since v0.2.179).** Freenet's service setup supports only systemd on Linux. Before v0.2.179, `install.sh` on a system without systemd (Void, Alpine, Devuan, Artix and similar) still offered the service and then failed with "Service installation failed." Now it first checks that `systemctl` is on PATH and that `/run/systemd/system` exists. If not, it does not offer the service. It installs the binary and prints "This system does not use systemd (init system looks like: runit)". The name can be runit, openrc, s6, dinit or sysvinit. If it cannot tell, it says it could not tell which init system it uses. It then says Freenet is "installed but NOT running under a service manager" and prints a loop to run in a terminal that stays open, such as tmux or screen. The binary path in the loop is wherever the binary was installed, for example:
+**Linux without systemd (since v0.2.179).** Before v0.2.180, Freenet's service setup supported only systemd on Linux; since v0.2.180 it also supports runit (see below). Before v0.2.179, `install.sh` on a system without systemd (Void, Alpine, Devuan, Artix and similar) still offered the service and then failed with "Service installation failed." Now it first checks that `systemctl` is on PATH and that `/run/systemd/system` exists. If not, it does not offer the service. It installs the binary and prints "This system does not use systemd (init system looks like: openrc)". The name can be openrc, s6, dinit or sysvinit (since v0.2.180 runit gets its own message, see below; in v0.2.179 runit was also named here). If it cannot tell, it says it could not tell which init system it uses. It then says Freenet's service setup supports systemd and runit on Linux, so Freenet is "installed but NOT running under a service manager" and prints a loop to run in a terminal that stays open, such as tmux or screen. The binary path in the loop is wherever the binary was installed, for example:
 
 ```sh
 while :; do
   FREENET_SUPERVISED=1 ~/.local/bin/freenet network; s=$?
-  case $s in 0|43|47) break ;; esac
-  FREENET_POST_STOP_EXIT_CODE=$s ~/.local/bin/freenet update --quiet
+  case $s in
+    0|43) break ;;
+    47) FREENET_POST_STOP_EXIT_CODE= ~/.local/bin/freenet update --quiet || break ;;
+    *) FREENET_POST_STOP_EXIT_CODE=$s ~/.local/bin/freenet update --quiet ;;
+  esac
   sleep 10
 done
 ```
 
-The loop restarts the node after an update or a crash and runs `freenet update` between runs, so updates and crash-loop rollback still work. It stops when the node exits normally (`kill <pid>` on the node; Ctrl-C ends the whole loop). It also stops on exit 43 (another Freenet node holds the dashboard port) or 47 (another program holds it); see §8. Do not use it as a runit, s6 or OpenRC service script: stopping such a service stops the loop but leaves the node running. Nothing restarts the loop after a reboot, so start it again yourself. Support for other init systems is tracked in issue #5125. You get the same advice if you set `FREENET_NO_SERVICE=1` on such a system. If systemd is running but `systemctl` is not on PATH (for example under sudo or cron), the installer says "systemd is running but 'systemctl' was not found on PATH". Re-run it from a normal login shell to get the service.
+The loop restarts the node after an update or a crash and runs `freenet update` between runs, so updates and crash-loop rollback still work. It stops when the node exits normally (`kill <pid>` on the node; Ctrl-C ends the whole loop). It also stops on exit 43 (another Freenet node holds the dashboard port). On exit 47 (another program holds it) it runs `freenet update` once and restarts only if a newer release was installed; otherwise it stops (since v0.2.180, see below and §8). If you copied an older loop that stopped on `0|43|47`, replace it with this one. Do not use it as a runit, s6 or OpenRC service script: stopping such a service stops the loop but leaves the node running. Nothing restarts the loop after a reboot, so start it again yourself. On runit, use the runit service instead of this loop (since v0.2.180; on runit the installer prints the service command instead of this loop). Support for other init systems is tracked in issue #5125. You get the same advice if you set `FREENET_NO_SERVICE=1` on such a system. If systemd is running but `systemctl` is not on PATH (for example under sudo or cron), the installer says "systemd is running but 'systemctl' was not found on PATH". Re-run it from a normal login shell to get the service.
+
+**runit service (since v0.2.180).** On a Linux machine where runit, not systemd, is the running init system (Void, Artix, Debian with runit-init), `freenet service` now sets up and drives a runit service. Freenet counts a machine as runit when `/run/runit` exists and `/run/systemd/system` does not. Having the runit package installed is not enough.
+
+runit has only system-wide services, so installing needs root. A plain `freenet service install` fails and tells you to use sudo. Use the full path, because sudo usually does not search `~/.local/bin`:
+
+    sudo "$(command -v freenet)" service install --system
+
+This writes `/etc/sv/freenet` (`/etc/runit/sv/freenet` on Artix). The service runs as the user who ran sudo, never as root. It is enabled by a link in runsvdir's scan directory: `/var/service` on Void, `/run/runit/service` on Artix, otherwise `/etc/service` or `/service`. The installer prints "Freenet runit service installed: ...", the user it runs as, the enable link, where the node logs go, and "Service output and restarts: /var/log/freenet/current" (svlogd output, rotated). It then prints "runit started the service, and starts it on every boot." If runit has not picked up the service within 8 seconds, it warns you to check that runsvdir scans that directory. If the scan directory is under `/run`, it warns that the link may be lost at reboot. In that case also link the service from your runlevel directory, usually `/etc/runit/runsvdir/default`. Running install again rewrites the files and tells you to restart.
+
+`freenet service start`, `stop`, `restart`, `status` and `uninstall` use `sv` on such a machine. Run start, stop, restart and uninstall with sudo. The service follows the same rules as the systemd unit. After an update exit (42), a fast crash (45) or any other crash, it runs `freenet update`, so updates and crash rollback work (§13). An exit 42 after at least a minute of running, with nothing to update, is a routine update check and does not count as a failure. On exit 43 (another Freenet node holds the dashboard port), it stops the service. On exit 47 (another program holds the port), it backs off and retries, and checks once for a newer release before it gives up. Failed restarts wait 10 seconds, doubling up to 5 minutes. A run of 5 minutes or more clears the wait. After 50 failures in a row it stops the service and logs "giving up after 50 failures in a row; fix the cause, then run: sudo freenet service start". Read these messages in `/var/log/freenet/current`.
+
+`install.sh` does not install the runit service itself, because that needs root. On a runit machine it now prints "This system uses runit, not systemd, so the installer did not set up a service." followed by the `sudo <path> service install --system` line to run. If the runit service is already installed (in `/etc/sv/freenet` or `/etc/runit/sv/freenet`), it prints "The Freenet runit service is installed. To run the new version now:" and a `sudo <path> service restart` line instead. On OpenRC, s6, dinit, sysvinit or an init it cannot identify, the installer still prints the terminal loop shown above, now saying "Freenet's service setup supports systemd and runit on Linux".
+
+**Exit 47 checks for a newer release before giving up (since v0.2.180).** Exit 47 means a program that is not Freenet holds the dashboard/API port. A faulty Freenet release can also cause this exit itself, and a node that gave up never looked for a fixed release. Since v0.2.180, two setups check once before they stop:
+
+- **The install.sh terminal loop** (shown above). On exit 47 it runs `freenet update`. If a newer release was installed, the node restarts on it. If not, the loop stops, as before. It still stops at once on exit 0 or 43.
+- **The runit service.** The runit service retries a 47 with backoff. When a 47 would be the 50th failure in a row, it logs "the client API port is used by another program; checking for a newer release before giving up" and runs `freenet update` once, before it gives up. If a release was installed, it logs "exit 47: installed a newer release; restarting" and starts over with a fresh failure count. Otherwise it stops the service (`sv down`).
+
+This check still respects an auto-update opt-out and the download limit. systemd, the macOS service, Docker and Nix are unchanged: they never run `freenet update` on exit 47. In every case, if a real program holds the port, stop it or move Freenet with `--ws-api-port` (§11.2). There is nothing to configure.
 
 **Installer messages for system-service installs (since v0.2.179).**
 
@@ -222,7 +246,7 @@ You can customize it with environment variables before the command:
 > supervisor, a node detects the update, exits… and stays stopped on the old
 > version. Install the service unless you know you want manual control.
 
-### 2.3 Desktop apps: macOS and Windows
+### 2.3 Desktop apps: macOS and Windows <span class="badge badge-upd">UPDATED</span>
 
 **macOS** now has a first-class app: download the DMG from
 <https://freenet.org/>, drag Freenet to Applications, and launch it. The app
@@ -242,6 +266,8 @@ Start/Stop/Dashboard controls, with the same supervision as above. On first
 launch it opens the dashboard in your browser. Since v0.2.131, Windows release
 binaries are **Authenticode-signed**, so SmartScreen warnings about an unknown
 publisher no longer apply to current releases.
+
+**The Windows installer no longer wipes your PATH (since v0.2.180).** On a first install, the setup wizard adds `%LOCALAPPDATA%\Freenet\bin` to your per-user PATH, which is stored in the registry. In versions before v0.2.180, the wizard sometimes could not read your existing PATH, for example because access was denied or a registry read failed. It then treated PATH as empty and wrote back only the Freenet folder, which removed every other entry. Since v0.2.180 it changes PATH only if it read the current value successfully, or if you have no per-user PATH at all. In every other case it leaves PATH unchanged, prints a warning starting "Warning: could not add to PATH:" (if the read failed, followed by "Could not read the user PATH from the registry; leaving it unchanged: ..."), and finishes the install. Freenet then works, but `freenet` is not on your PATH. Add the folder yourself under Settings > System > About > Advanced system settings > Environment Variables, or run Freenet by its full path. In-place upgrades and `freenet update` never touch PATH. If commands such as `git` or `python` stopped working right after you installed Freenet with an older installer, your user PATH was probably replaced. Restore it from a backup or add the missing entries back by hand. There is nothing to configure.
 
 **The Windows installer verifies `fdev` before installing it (since v0.2.172).** The setup wizard also downloads the optional `fdev` developer tool into `%LOCALAPPDATA%\Freenet\bin`. Before v0.2.172 it installed the downloaded `fdev` zip without any integrity check. Since v0.2.172 it first downloads the release's `SHA256SUMS.txt` and `SHA256SUMS.txt.sig`. It checks the signature against the Freenet release key built into the installer, and the signature is required. It then checks that the `fdev` zip matches its SHA-256 checksum. It extracts only a single `fdev.exe` from the top level of the zip and replaces the installed file atomically. If any check fails, for example because the signature file is missing or the download was altered, it leaves any existing `fdev.exe` untouched. The progress screen then shows "Developer tools skipped" without giving a reason, and the rest of the node installation continues as usual. `fdev` is only needed for development. To get it after a skip, re-run the installer later or install it with `cargo install fdev`.
 
@@ -391,7 +417,7 @@ first, so setting `home` is still worth doing.
 
 Full details are in `docs/nix.md` in the source repository.
 
-## 3. First Run and the Dashboard <span class="badge badge-upd">UPDATED</span>
+## 3. First Run and the Dashboard
 
 If you installed with the service (the default), the node is already running.
 Open the **dashboard**:
@@ -711,6 +737,12 @@ If you allow it, the program keeps a token and can reconnect after restarts with
 
 These requests are accepted only from the same machine. Changing `--ws-api-address`, `allowed-host` or `allowed-source-cidrs` does not let another computer ask, and requests through a reverse proxy that adds forwarding headers are refused. A node in hosted mode does not offer them. As with background permission, approval does not protect you from malicious software already running as your user, which could open and answer the page itself.
 
+**Browser extensions can ask to use an app too (since v0.2.180).** A browser extension can now ask your node for the same kind of grant as a desktop program. The extension shows you the same "Allow a program to use a Freenet app?" page. The page names the extension by its browser address, for example `chrome-extension://abcdefghijklmnopabcdefghijklmnop` or `moz-extension://<id>`. If the extension gave itself a name, the page shows that too, marked as not verified by Freenet. Only allow it if you just asked that extension to connect. To find an extension's address, look it up on your browser's extensions page.
+
+The grant works only for that one extension. Another web page cannot use it, and neither can a desktop program. Extension grants are listed on `/permission/apps` as "The browser extension &lt;address&gt;", and you can revoke them there. They count toward the same limit of 64 grants as desktop programs. One extension can have at most two requests waiting for you at a time.
+
+The same restrictions apply as for desktop programs: requests are accepted only from this machine, never through a reverse proxy that adds forwarding headers, and never on a hosted node. A refused connection gets an HTTP 403 error. Your node checks the address the browser reports, so ordinary web pages cannot pretend to be an extension. It does not stop one extension that can rewrite request headers from claiming another extension's address. That extension would still need the other one's token. Install only extensions you trust. There is nothing to configure.
+
 **Limits on what contracts and delegates hand back (since v0.2.157).** Error and log messages from a contract or delegate are cut to 1 KiB before your node logs them or passes them to an app, ending with a note such as "... [truncated, N bytes total]". One delegate run may produce at most 4096 messages and 128 MiB of output, and one request to a delegate at most 256 MiB in total; a result over these is rejected as a delegate error. Your node also checks every memory location a contract returns against that contract's own memory: a bad one fails only that operation, with an error including `WASM module returned an invalid memory reference: ...`, where before a buggy or malicious contract could read or write outside its sandbox or panic and crash the node. If you keep seeing that error for one contract, the contract is broken; tell its app's author. Delegate results are not checked this way yet (#6217). Nothing to configure.
 
 **Faster delegate replies on a busy node (since v0.2.157).** A request to a delegate that is not already busy now starts at once, instead of queueing behind all the node's contract work (where a 1 ms request could wait seconds). Requests to a busy delegate, registrations and removals still go through the main queue. The new queue holds 128 requests, the last 16 kept for apps on your own machine (hosted-mode users count as remote). When it is full a request is refused at once with an error, and the node logs "Refused a delegate request: the delegate lane is full" (or "Refused a non-local delegate request: the delegate lane's intake is full apart from its local reserve") on the first refusal and each time the total doubles. Seeing these often means something is sending far more delegate requests than usual.
@@ -777,7 +809,7 @@ The node still sets the limits:
 
 There is nothing to configure. To stop this, revoke the app's grant on `/permission/apps`. If your log shows a line starting "Dropped an inter-delegate message", the node skipped one message. Usually this is because the other delegate was busy or unavailable at that moment. It is not a sign that something is broken.
 
-### 4.2 Opening `freenet:` links
+### 4.2 Opening `freenet:` links <span class="badge badge-upd">UPDATED</span>
 
 From **v0.2.140**, a Freenet app can be shared as a link. The *Open in Freenet*
 button on <https://freenet.org/open> produces one of the form
@@ -829,6 +861,8 @@ that is the contract id, which is case-sensitive.
 **If your node is still connecting.** Right after the node starts, it needs a moment to join the network. If you open an app link during that time, you see a *Connecting to Freenet...* page. Since **v0.2.145**, that page stays on the app's address and tries again every few seconds for up to two minutes. The app opens by itself once the node has joined, with the link exactly as it was shared, including any parameters and `#…` part. Earlier versions sent you to the dashboard after three seconds, so you lost the link and had to open it again. If the node still hasn't connected after two minutes, you are taken to the dashboard, where you can check its status. While the page waits, your address bar may briefly show an extra `_freload=…` parameter. Freenet uses it to limit how long the retries run. It is removed once the app loads, and the app never sees it. (Retrying needs JavaScript. With JavaScript turned off, you still go to the dashboard.)
 
 **Live updates right after startup.** An app you open while your node is still joining the network follows its contracts through the gateway your node first connected to. That gateway can answer your node, but it can't pass on later changes to it. Before **v0.2.146**, such an app could load normally and then show no new messages or changes for several minutes (up to about six), until the node's regular renewal happened. Since **v0.2.146**, your node remembers which subscriptions it made this way. As soon as it has a proper connection to the network, it renews them through that connection. If that doesn't work, it tries again every two minutes until it does. There is nothing to configure. If an app opened right after a restart seems frozen, wait a minute or two before you reload it.
+
+**Updates spread sooner after a subscribe (since v0.2.180).** Sometimes another peer subscribes to a contract through your node, and your node answers from a copy it already has. Often that copy is only left over from an upload your node passed along, and your node is not linked to the rest of the network for that contract. Before v0.2.180 your node did not make that link until its regular renewal, about six minutes later. Until then, changes the subscribing peer made reached only that peer and your node. Since v0.2.180 your node makes the link right away, either toward the contract's home on the network or toward a closer node that also holds it. It skips this when it is already linked or is the contract's home node. Your node limits how often it does this, both per peer and in total, so a peer that subscribes to many contracts cannot make it send a burst of extra requests. Over the limit, the link waits for the regular renewal as before. There is nothing to configure, and nothing is logged above debug level.
 
 **Cached pages open while the node is still joining (since v0.2.173).** If your node already has a complete stored copy of a contract, a web app opened through `http://127.0.0.1:7509/` gets that copy right away, even before the node has joined the network. The log shows INFO "Serving locally cached contract state before network join". Before v0.2.173 this worked only for plain lookups, and a page that also asked to follow the contract failed until the join finished. Contracts your node has never stored, or stored without the code a request asks for, still wait for the join.
 
@@ -907,7 +941,7 @@ On its first run, `freenet local` copies its starting settings from the shared `
 
 If an older `freenet local` already moved your service to another port or into local mode, upgrading does not undo it. Fix the `mode` and `ws-api-port` lines in the shared `config.toml` by hand, then restart the service.
 
-### 6.2 Options you're most likely to touch <span class="badge badge-upd">UPDATED</span>
+### 6.2 Options you're most likely to touch
 
 Every option can be given as a CLI flag or an environment variable:
 
@@ -1228,9 +1262,9 @@ you will see them in logs and `systemctl` output:
 | `0` | Clean, requested shutdown. Normal. Since v0.2.174 the node no longer exits with 0 when its update checker dies (see `46`). |
 | `42` | "Restart me." Usually this means a new release is available, and the supervisor runs `freenet update` and restarts. It is also used when the node's network listener stops for good. During an upgrade this is **normal and healthy**. If it repeats without an upgrade, see §11.1. |
 | `43` | "Another Freenet node is already running on the dashboard port." The node checks the port before it starts. If it cannot tell what is listening, it also reports 43. The wrapper resolves genuine orphan conflicts itself; if you see this repeatedly, see §11.2. |
-| `45` | "I crashed right after starting." The node's listener, QUIC socket or database failed fatally within 60 seconds of starting. Only supervisors that understand it get this code: Linux systemd units from `freenet service install`, Docker, and, since v0.2.168, the macOS launchd service from `freenet service install`. The supervisor runs `freenet update`, which can roll back a bad update or install a fix. If that changes the binary, the node restarts at once. Otherwise the supervisor waits and counts it as a crash. Older supervisors, the macOS menu-bar app and the Windows tray app still get `42`. |
+| `45` | "I crashed right after starting." The node's listener, QUIC socket or database failed fatally within 60 seconds of starting. Only supervisors that understand it get this code: Linux systemd units from `freenet service install`, the runit service (since v0.2.180), Docker, and, since v0.2.168, the macOS launchd service from `freenet service install`. The supervisor runs `freenet update`, which can roll back a bad update or install a fix. If that changes the binary, the node restarts at once. Otherwise the supervisor waits and counts it as a crash. Older supervisors, the macOS menu-bar app and the Windows tray app still get `42`. |
 | `46` | "My update checker stopped." Since v0.2.174, if the node's background update check dies with an internal error, the node exits with 46 so that its supervisor restarts it. Before v0.2.174 the node exited with 0 in this case. The macOS launchd service and the Windows tray app treated that as a deliberate stop, so the node stayed down and never updated again. Supervisors treat 46 as an ordinary failure and restart the node with backoff, within their usual crash-loop limits. The systemd service, the macOS command-line service, the Nix wrapper and Docker (unless auto-update is turned off there) also run `freenet update` first. The Windows tray app and the macOS menu-bar app run `freenet update` only right after an update, or after 3, 6, 12, 24 and 48 failures in a row. If the error happens on every start, they stop retrying after about 50 failures (roughly 4 hours). Since v0.2.175 a probation marker more than an hour old no longer makes them run `freenet update` after an exit 46 (§13). Exit 46 never triggers an automatic rollback. `systemctl` shows it as a failure. If it repeats, capture a report (§10) and ask for help (§12). |
-| `47` | "Another program holds my dashboard port." Since v0.2.179, when the start-up check finds a program that is not Freenet listening on the dashboard/API port (7509 by default), the node exits with 47. When it can identify the program, the error names it: "Error: Port 7509 (127.0.0.1:7509) is occupied by another process (<name>, PID <pid>). Stop that process or start Freenet on a different port with --ws-api-port." Supervisors (systemd, the macOS service, Docker and Nix) treat 47 as someone else's conflict. They never run `freenet update`, never kill Freenet processes and never roll back. The systemd service retries about 5 times within two minutes and then stops, and `systemctl` shows a failure. The macOS service backs off and gives up after 50 tries. Before v0.2.179 this case was reported as 43. If the port is free at the check but taken a moment later, the node exits with 1, as in v0.2.178 (§11.2). |
+| `47` | "Another program holds my dashboard port." Since v0.2.179, when the start-up check finds a program that is not Freenet listening on the dashboard/API port (7509 by default), the node exits with 47. When it can identify the program, the error names it: "Error: Port 7509 (127.0.0.1:7509) is occupied by another process (&lt;name&gt;, PID &lt;pid&gt;). Stop that process or start Freenet on a different port with --ws-api-port." Supervisors (systemd, the macOS service, the runit service, Docker and Nix) treat 47 as someone else's conflict. They never kill Freenet processes and never roll back. systemd, the macOS service, Docker and Nix never run `freenet update` on 47. Since v0.2.180 the runit service and the install.sh terminal loop run `freenet update` once before they give up, in case a faulty release caused the 47 (§2.2). The systemd service retries about 5 times within two minutes and then stops, and `systemctl` shows a failure. The macOS service backs off and gives up after 50 tries. Before v0.2.179 this case was reported as 43. If the port is free at the check but taken a moment later, the node exits with 1, as in v0.2.178 (§11.2). |
 
 ## 9. Correct what needs correcting — the principle
 
@@ -1243,7 +1277,7 @@ The self-check is designed so that **every failing step points at a fix**:
 - Anything you can't classify → generate a diagnostic report (§10) and ask for
   help (§12).
 
-## 10. Diagnostic Reports <span class="badge badge-upd">UPDATED</span>
+## 10. Diagnostic Reports
 
 When you need help — or want a snapshot of node health for your own records —
 generate a diagnostic report:
@@ -1304,7 +1338,7 @@ not valid TOML is left out. Your home directory is replaced by `~` in the
 logs, config and diagnostics. Since v0.2.179 the user name in other
 accounts' home and profile folders is replaced by `<user>` in more path forms:
 /home, /Users, /media, /run/media, C:\Users, C:\Documents and Settings,
-WSL and Cygwin paths such as /mnt/c/Users/<name>, /Volumes, file:// URLs,
+WSL and Cygwin paths such as /mnt/c/Users/&lt;name&gt;, /Volumes, file:// URLs,
 JSON-escaped and percent-encoded paths, and `~name/` paths. In the logs and
 diagnostics (not the config), most other mentions of your own user name also
 become `<user>`. The names come from USER, USERNAME, LOGNAME and SUDO_USER, and
@@ -1384,11 +1418,12 @@ your (redacted) config and recent logs.
   look for is `freenet pre-flight: stopping orphaned node <pid>`. An existing
   unit picks this up on its own: the next update rewrites a unit file that
   differs from the current template.
+- **Since v0.2.180 the macOS service no longer stops a node you started yourself.** Before v0.2.180, the macOS service wrapper ran `pkill -f "freenet network"` for your user when it started, and again on every port-conflict retry. The tray wrapper and `freenet service doctor` did the same on other Unix systems. That killed any `freenet network` you were running by hand in a terminal, and any separate instance. Since v0.2.180 they stop only a real orphan: a process owned by your user, whose parent is launchd/init (PPID 1), whose program is `freenet` or `freenet-bin` running `network`, and that was not started with `--ws-api-port`, `--config-dir` or `--data-dir`. The orphan gets SIGTERM and up to 12 seconds to exit. It gets SIGKILL only if it is still the same process (same PID and start time). In the service log, look for `Reaping orphaned freenet node PID <pid> (PPID=1)`. If the port conflict continues after 3 attempts, the log says `Port conflict persists after 3 reap attempts (another supervised or non-orphan process may hold the port)`. Then run `freenet service doctor` or stop the other node yourself. Older versions told you to run `pkill freenet` here, and you no longer need to. One exception: if you set up your own LaunchAgent that runs `freenet network` with no flags, the service still treats it as an orphan. Give that instance its own `--config-dir` to keep it running.
 - **An out-of-memory kill of a helper process no longer restarts the node (since v0.2.167, Linux).** The systemd service that `freenet service install` sets up caps memory with `MemoryMax` (2G before v0.2.174; sized for the machine since then, see the next item). Before v0.2.167, if the kernel's OOM killer killed any process in the service other than the node itself, systemd stopped and restarted the whole service. That restart counted toward the crash-loop limit (5 starts in 120 seconds) and, right after an update, toward the crash-loop rollback (§13). So one memory spike in a helper process could stop the service or roll back a good update. Since v0.2.167 both the user unit and the `--system` unit set `OOMPolicy=continue` in their `[Service]` section. The kernel still kills the process that ran out of memory, and the journal still records the OOM kill, but systemd leaves the node running. This needs systemd 243 or newer; older systemd logs the line as unknown and ignores it. You don't need to do anything: the next update rewrites a unit that matches the old template. If you edited the unit by hand and the updater's hash record shows the edit, the updater leaves the unit alone. Then add `OOMPolicy=continue` under `[Service]` yourself and run `systemctl daemon-reload` (with `--user` for a user install), or reinstall with `freenet service install`. On older installs that have no hash record, the updater treats the unit as its own and rewrites it, which drops any hand edits. If the node process itself is OOM-killed, the service still restarts as before.
 
 - **The service's memory limit is sized for your machine (since v0.2.174, Linux).** Before v0.2.174, `freenet service install` always wrote `MemoryMax=2G` into the systemd unit, whatever the machine's RAM. Since v0.2.174 both the user unit and the `--system` unit get 3/4 of the machine's RAM, at least 2 GiB and at most 4 GiB, rounded down to a multiple of 128 MiB and written in MiB. Examples: `MemoryMax=2048M` with about 2.67 GiB of RAM or less, `MemoryMax=2304M` with 3 GiB, `MemoryMax=3072M` with 4 GiB, and `MemoryMax=4096M` with about 5.33 GiB or more. If the node cannot read `/proc/meminfo`, it writes 2048M as before. On machines with less than about 5.33 GiB the limit stays below the machine's RAM, so if the node runs away with memory, systemd kills the node instead of the kernel's OOM killer picking some other process. There is nothing to configure. The next `freenet update` rewrites a unit that matches the old template with the new value. It leaves a unit you edited by hand alone. To pick up the new value there, reinstall with `freenet service install` (add `--system` for a system install), or set `MemoryMax=` yourself and run `systemctl daemon-reload` (with `--user` for a user install). Check the value with `systemctl show freenet -p MemoryMax` (with `--user` for a user install).
 - **System-wide installs now set the right owners and permissions (since v0.2.168, Linux).** Freenet runs with a strict umask (077) so its secret files stay private. Before v0.2.168, `sudo freenet service install --system` used that umask for everything it created as root. The unit file `/etc/systemd/system/freenet.service` and its `freenet.service.hash` record could end up readable only by root (mode 600). `~/.local`, `~/.local/state` and `~/.local/state/freenet` in the service user's home could end up owned by root with mode 700. The service user then could not write its logs, and `freenet update` run without root could not read the unit to check it. Since v0.2.168 the install writes the unit and hash record as 644. It creates or repairs `~/.local` and `~/.local/state` as 755 and `~/.local/state/freenet` as 700, all owned by the service user. It no longer creates node data directories as root while it installs. It also checks the service user name. It refuses a name that is empty, is `.` or `..`, starts with `-`, or contains `:`, `/`, `\`, spaces, control characters or non-ASCII characters. It still refuses `root`. If an older install left these files wrong, run `sudo freenet service install --system` again. An update run as root (the normal system-service case) also fixes the unit and hash record permissions by itself.
-- **Another program on the dashboard port (exit 47, since v0.2.179).** If the log or terminal says "Port 7509 (...) is occupied by another process", Freenet is not the cause and restarting will not help. Stop the named program, or move Freenet with `--ws-api-port 7510` (then open http://127.0.0.1:7510/). The service does not update, roll back or kill anything because of this conflict.
+- **Another program on the dashboard port (exit 47, since v0.2.179).** If the log or terminal says "Port 7509 (...) is occupied by another process", Freenet is not the cause and restarting will not help. Stop the named program, or move Freenet with `--ws-api-port 7510` (then open http://127.0.0.1:7510/). The service does not roll back or kill anything because of this conflict. Since v0.2.180 the runit service and the install.sh loop check once for a newer release before they stop (§2.2).
 - **Port taken just after the start-up check (since v0.2.179).** If the port is free at the check but taken a moment later when the node binds it, the node exits with code 1, as in v0.2.178. The service then runs `freenet update` and restarts, so a node that hits this can still pick up a later fix. The error now has a second line naming the holder when it can. For another Freenet node it says "Another freenet instance is listening on <address>. If freenet is installed as a service, use 'freenet service stop' before running manually." For another program it names the port, the process and its PID. A program listening only on the other loopback address (for example an IPv4-only `ssh -L` tunnel on 127.0.0.1 while the node uses [::1]) does not stop the node.
 - Dashboard specifically unreachable while the node runs: confirm the WS API
   port (default 7509) wasn't customized, and that you're browsing from the same
@@ -1418,7 +1453,7 @@ hand-run with `freenet network`) do not auto-update at all — see §14.3. And
 
 **Update refused with "Refusing to install" (since v0.2.168).** Since v0.2.168, `freenet update` and auto-update check a release more strictly before installing it. The release information GitHub returns must be for exactly the version requested. The new version must be newer than the one you run. The downloaded `freenet` binary must report that same version when it is run. The archive may not contain links, and the binary must be a regular file. If any check fails, nothing is installed and the log shows one of: `Release tag mismatch: requested vX, API returned vY. Refusing to install.`, `Refusing non-upgrade install: target version X is not newer than current version Y.`, `Downloaded binary version mismatch: expected X, got Y. Refusing to install.`, or a line starting `Security error:`. Your node keeps running its current version. Some of these failures count toward the same install-failure limit as a bad checksum or signature: the version checks and the check on the extracted binary. Repeated ones stop further install attempts for a while. Other failures, such as a tag mismatch or an archive that contains links, are treated as temporary and retried after the normal cooldown. On a normal network you will never see them. If you do, a proxy, mirror or something else between you and GitHub may be serving the wrong files. Capture a report (§10) and ask for help (§12). `freenet update --force` skips only the "not newer" check, for a deliberate reinstall. It does not skip the other checks. There is nothing to configure.
 
-### 11.4 No peers / can't join the network <span class="badge badge-upd">UPDATED</span>
+### 11.4 No peers / can't join the network
 
 0. **Check your version first** (v0.2.133): the transport handshake enforces a
    minimum compatible version, so a node that is too far out of date is
@@ -1454,7 +1489,7 @@ The node raises its own file-descriptor limit at startup to the kernel hard
 limit automatically. If you still see `EMFILE`/fd errors on an unusual setup,
 raise the hard limit for the service (systemd: `LimitNOFILE=`), then restart.
 
-### 11.6 Disk usage growing <span class="badge badge-upd">UPDATED</span>
+### 11.6 Disk usage growing
 
 Hosted contract state is bounded by the disk budget (by default half the
 disk space available to Freenet, since v0.2.173, capped at 5 GiB on a desktop
@@ -1590,7 +1625,7 @@ Since v0.2.146 your node tells the browser never to store an app's pages (`Cache
 
 If an app still looks partly old after a reload, the cause is most likely its scripts, styles or images. This change does not cover those, so your browser may still use a copy it saved earlier. Apps that give each new build's files new names are not affected. If you see this, do a hard reload (Ctrl+Shift+R, or Cmd+Shift+R on macOS) or clear the site's cached data for your node's address. If the page itself is still old after a normal reload, your node may not have received the update yet. Wait a moment and reload again.
 
-### 11.9 Changes you make in an app don't reach other people <span class="badge badge-upd">UPDATED</span>
+### 11.9 Changes you make in an app don't reach other people
 
 When you change something in an app, such as posting a message, your node applies it and sends it on to peers that follow that app's contract. Before v0.2.157, a change the node decided not to send, or failed to send, showed up only in debug-level log lines that release builds leave out. Since v0.2.157 the node counts what happened to each change and, once a minute when there was any activity, logs an INFO line `update_propagation_summary`, then an `update_propagation_summary contract detail` line for each of the 8 busiest contracts and one `update_propagation_summary …and N other contract(s)` line for the rest:
 
@@ -2281,7 +2316,7 @@ interval — and an informational line when exports recover.
 
 <div class="page-break"></div>
 
-# Part VIII — Uninstalling <span class="badge badge-upd">UPDATED</span>
+# Part VIII — Uninstalling
 
 Freenet removes cleanly:
 
@@ -2352,7 +2387,7 @@ Binary (installer default): `~/.local/bin/freenet` on Linux/macOS. The macOS
 app symlinks the CLI tools into `/usr/local/bin`. Docker keeps everything on
 the `/data` volume (binary at `/data/bin/freenet`).
 
-## Appendix C — Exit Codes <span class="badge badge-upd">UPDATED</span>
+## Appendix C — Exit Codes
 
 | Code | Meaning | Action |
 |---|---|---|
@@ -2386,6 +2421,7 @@ the *current* revision are additionally badged inline throughout the text.
 
 | Manual rev | Date | Freenet version | What changed |
 |---|---|---|---|
+| **1.40** | 2026-12-22 | 0.2.180 | runit service support for non-systemd Linux; browser-extension grants with consent; orphan reaper replaces `pkill -f`; exit 47 gets one update check under runit and the install.sh loop; Windows PATH no longer wiped |
 | **1.39** | 2026-12-21 | 0.2.179 | New exit code 47 for a non-Freenet program on the port; sudo uninstall purges the service user's data; more user-name redaction in reports; base58 gateway keys; install.sh explains a missing systemd; compiler memory freed after each compile; small updates pass a large one |
 | **1.38** | 2026-12-16 | 0.2.178 | Telemetry becomes opt-in over HTTPS (off after upgrade for most nodes); per-app location consent; install.sh verifies signatures with ssh-keygen; apps can unsubscribe; version-mismatch advice no longer says `cargo install` |
 | **1.37** | 2026-12-13 | 0.2.177 | Report uploads need confirmation and redact the config; `--telemetry-enabled=false` works and config `true` is honoured; `freenet local` keeps its own config; not-found backoff for GET/SUBSCRIBE; delegate output scoped per app; limits on contract logs, delegate secrets and parameters; clearer installer output |
@@ -2427,8 +2463,20 @@ the *current* revision are additionally badged inline throughout the text.
 | **1.1** | 2026-09-05 | 0.2.133 | First living revision: Docker install, macOS app, version-floor warning, bounded logs, memory-aware budgets, dashboard growth, `fdev verify-merge`, backup guidance. Full delta ledger below. |
 | **1.0** | 2026-08-25 | 0.2.123 | Initial full manual: concepts, install, operations, ten-step self-check, troubleshooting, auto-update & rollback, secrets, tuning, developer intro, appendices. |
 
-**Revision 1.39 delta ledger** (every badge in *this* edition traces to a row
+**Revision 1.40 delta ledger** (every badge in *this* edition traces to a row
 here; "driver" names the upstream release or marks the change as editorial):
+
+| Section | Badge | Change | Driver |
+|---|---|---|---|
+| §2.2 Recommended install | UPDATED | runit service support (`service install --system` on runit); install.sh loop runs one update check on exit 47 | v0.2.180 |
+| §2.3 Desktop apps | UPDATED | Windows installer no longer wipes the user PATH when it cannot read it | v0.2.180 |
+| §4.1 App permissions | UPDATED | Browser extensions can request app grants through the same consent page | v0.2.180 |
+| §4.2 freenet: links | UPDATED | Updates spread sooner after a subscribe answered from a stranded copy | v0.2.180 |
+| §8 Signals | UPDATED | runit among the supervisors; runit and the loop update once on exit 47 | v0.2.180 |
+| §11.2 Port in use | UPDATED | Verified orphan reaper replaces `pkill -f` on macOS, the tray and `service doctor` | v0.2.180 |
+
+**Revision 1.39 delta ledger** (historical — these badges are no longer shown
+inline; kept so each edition's changes stay on the record):
 
 | Section | Badge | Change | Driver |
 |---|---|---|---|
@@ -2907,36 +2955,37 @@ inline; kept so each edition's changes stay on the record):
 <div class="growth-row"><span class="growth-label">rev 1.7</span><span class="growth-bar" style="width:63%">19 sections (+3 subsections) + 5 appendices · 3 updated</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.8</span><span class="growth-bar" style="width:64%">19 sections (+4 subsections) + 5 appendices · 3 updated, 1 new</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.9</span><span class="growth-bar" style="width:65%">19 sections (+4 subsections) + 5 appendices · 3 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.10</span><span class="growth-bar" style="width:67%">19 sections (+4 subsections) + 5 appendices · 2 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.11</span><span class="growth-bar" style="width:68%">19 sections (+4 subsections) + 5 appendices · 3 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.12</span><span class="growth-bar" style="width:69%">19 sections (+4 subsections) + 5 appendices · 2 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.10</span><span class="growth-bar" style="width:66%">19 sections (+4 subsections) + 5 appendices · 2 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.11</span><span class="growth-bar" style="width:67%">19 sections (+4 subsections) + 5 appendices · 3 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.12</span><span class="growth-bar" style="width:68%">19 sections (+4 subsections) + 5 appendices · 2 updated</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.13</span><span class="growth-bar" style="width:70%">19 sections (+4 subsections) + 5 appendices · 4 updated</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.14</span><span class="growth-bar" style="width:71%">19 sections (+5 subsections) + 5 appendices · 4 updated, 1 new</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.15</span><span class="growth-bar" style="width:72%">19 sections (+5 subsections) + 5 appendices · 2 updated</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.16</span><span class="growth-bar" style="width:73%">19 sections (+5 subsections) + 5 appendices · 2 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.17</span><span class="growth-bar" style="width:75%">19 sections (+5 subsections) + 5 appendices · 5 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.18</span><span class="growth-bar" style="width:76%">19 sections (+5 subsections) + 5 appendices · 3 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.19</span><span class="growth-bar" style="width:77%">19 sections (+5 subsections) + 5 appendices · 4 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.17</span><span class="growth-bar" style="width:74%">19 sections (+5 subsections) + 5 appendices · 5 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.18</span><span class="growth-bar" style="width:75%">19 sections (+5 subsections) + 5 appendices · 3 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.19</span><span class="growth-bar" style="width:76%">19 sections (+5 subsections) + 5 appendices · 4 updated</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.20</span><span class="growth-bar" style="width:78%">19 sections (+6 subsections) + 5 appendices · 4 updated, 1 new</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.21</span><span class="growth-bar" style="width:79%">19 sections (+6 subsections) + 5 appendices · 2 updated</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.22</span><span class="growth-bar" style="width:80%">19 sections (+6 subsections) + 5 appendices · 3 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.23</span><span class="growth-bar" style="width:82%">19 sections (+6 subsections) + 5 appendices · 4 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.24</span><span class="growth-bar" style="width:83%">19 sections (+6 subsections) + 5 appendices · 3 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.25</span><span class="growth-bar" style="width:84%">19 sections (+6 subsections) + 5 appendices · 2 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.26</span><span class="growth-bar" style="width:85%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.27</span><span class="growth-bar" style="width:86%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.28</span><span class="growth-bar" style="width:87%">19 sections (+6 subsections) + 5 appendices · 8 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.23</span><span class="growth-bar" style="width:81%">19 sections (+6 subsections) + 5 appendices · 4 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.24</span><span class="growth-bar" style="width:82%">19 sections (+6 subsections) + 5 appendices · 3 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.25</span><span class="growth-bar" style="width:83%">19 sections (+6 subsections) + 5 appendices · 2 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.26</span><span class="growth-bar" style="width:84%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.27</span><span class="growth-bar" style="width:85%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.28</span><span class="growth-bar" style="width:86%">19 sections (+6 subsections) + 5 appendices · 8 updated</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.29</span><span class="growth-bar" style="width:88%">19 sections (+6 subsections) + 5 appendices · 10 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.30</span><span class="growth-bar" style="width:90%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.31</span><span class="growth-bar" style="width:91%">19 sections (+6 subsections) + 5 appendices · 7 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.32</span><span class="growth-bar" style="width:92%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.33</span><span class="growth-bar" style="width:93%">19 sections (+6 subsections) + 5 appendices · 14 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.34</span><span class="growth-bar" style="width:94%">19 sections (+6 subsections) + 5 appendices · 9 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.35</span><span class="growth-bar" style="width:95%">19 sections (+6 subsections) + 5 appendices · 13 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.36</span><span class="growth-bar" style="width:97%">19 sections (+6 subsections) + 5 appendices · 17 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.37</span><span class="growth-bar" style="width:98%">19 sections (+6 subsections) + 5 appendices · 14 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.38</span><span class="growth-bar" style="width:99%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.39</span><span class="growth-bar" style="width:100%">19 sections (+6 subsections) + 5 appendices · 12 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.30</span><span class="growth-bar" style="width:89%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.31</span><span class="growth-bar" style="width:90%">19 sections (+6 subsections) + 5 appendices · 7 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.32</span><span class="growth-bar" style="width:91%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.33</span><span class="growth-bar" style="width:92%">19 sections (+6 subsections) + 5 appendices · 14 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.34</span><span class="growth-bar" style="width:93%">19 sections (+6 subsections) + 5 appendices · 9 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.35</span><span class="growth-bar" style="width:94%">19 sections (+6 subsections) + 5 appendices · 13 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.36</span><span class="growth-bar" style="width:96%">19 sections (+6 subsections) + 5 appendices · 17 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.37</span><span class="growth-bar" style="width:97%">19 sections (+6 subsections) + 5 appendices · 14 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.38</span><span class="growth-bar" style="width:98%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.39</span><span class="growth-bar" style="width:99%">19 sections (+6 subsections) + 5 appendices · 12 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.40</span><span class="growth-bar" style="width:100%">19 sections (+6 subsections) + 5 appendices · 6 updated</span></div>
 </div>
 
 *Reading the chart:* each future revision adds a row; the bar length is
@@ -2946,7 +2995,7 @@ listed in their rows to see exactly what to re-read.
 
 ---
 
-<p class="footer-note">Freenet User Manual rev 1.39 · covers Freenet v0.2.179 ·
+<p class="footer-note">Freenet User Manual rev 1.40 · covers Freenet v0.2.180 ·
 maintained in <code>docs/user-manual/</code> of
 <a href="https://github.com/freenet/freenet-core">freenet-core</a> ·
 online manual: <a href="https://freenet.org/resources/manual/">freenet.org/resources/manual</a></p>
