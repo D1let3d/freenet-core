@@ -7,9 +7,9 @@
 <p class="cover-subtitle">Everything you need to install, use, check, fix, and grow with your Freenet node.</p>
 
 <table class="cover-meta">
-<tr><td>Manual revision</td><td><strong>1.40</strong></td></tr>
-<tr><td>Written against Freenet</td><td><strong>v0.2.180</strong></td></tr>
-<tr><td>Date</td><td><strong>2026-12-22</strong></td></tr>
+<tr><td>Manual revision</td><td><strong>1.41</strong></td></tr>
+<tr><td>Written against Freenet</td><td><strong>v0.2.181</strong></td></tr>
+<tr><td>Date</td><td><strong>2026-12-24</strong></td></tr>
 <tr><td>Source</td><td><code>docs/user-manual/</code> in freenet-core</td></tr>
 </table>
 </div>
@@ -135,7 +135,7 @@ central index.
 - **Network:** an ordinary internet connection. Freenet uses UDP (default port
   31337) and works behind most home routers/NAT without configuration.
 
-### 2.2 Recommended install (Linux and macOS) <span class="badge badge-upd">UPDATED</span>
+### 2.2 Recommended install (Linux and macOS)
 
 Run the official installer:
 
@@ -257,6 +257,8 @@ launch, automatically puts the `freenet` and `fdev` command-line tools on your
 manual work without any shell configuration. *(App since v0.2.125; automatic
 CLI setup since v0.2.133.)* The §2.2 installer script also still works on
 macOS if you prefer a service without the app.
+
+**No password prompt after an update (since v0.2.181).** Linking `freenet` and `fdev` into `/usr/local/bin` may need your administrator password. Earlier versions could show that dialog when the auto-updater reopened the app, often with nobody at the screen. Since v0.2.181 the app asks only on the first launch of a new install. The log then says "CLI symlink setup: asking for an administrator password (first launch)". The app tries this setup once per install. It records the attempt before the dialog appears, so it does not ask again, even if the dialog is left unanswered. If setup has not been tried yet and this is not the first launch (for example, the first launch after updating from an older version), the app links what it can without a password. If it still cannot, it writes to the wrapper log: "CLI symlink setup: not asking for an administrator password on this launch. To use freenet from Terminal, run: sudo mkdir -p /usr/local/bin && sudo ln -sf ...". If you decline the dialog, you get a desktop notification, and the log gives the same command. Run straight from the disk image, the app skips setup until a later launch. That later launch is not a first launch, so you get the logged command and no dialog. If `freenet` is "command not found" in Terminal, find that line in the log and run its command once. There is nothing to configure.
 
 **Menu bar icon on macOS 26 (since v0.2.155).** On macOS 26, earlier versions of the app could start the node without showing the Freenet icon in the menu bar. The node ran, but you had no menu to stop or restart it. Since v0.2.155 the app's main executable is the Freenet binary itself instead of a launcher script, so the icon appears. If you turned on Launch at Login with an older version, the first start of v0.2.155 or later updates that login entry for you, and you do not need to do anything. If the update cannot be written, the old entry is kept and keeps working. If the icon is still missing after updating, quit Freenet (for example from Activity Monitor) and open Freenet.app from Applications again.
 
@@ -417,7 +419,7 @@ first, so setting `home` is still worth doing.
 
 Full details are in `docs/nix.md` in the source repository.
 
-## 3. First Run and the Dashboard
+## 3. First Run and the Dashboard <span class="badge badge-upd">UPDATED</span>
 
 If you installed with the service (the default), the node is already running.
 Open the **dashboard**:
@@ -437,12 +439,18 @@ screens.
 
 - while it starts or connects: "Starting up...";
 - when degraded: "Only connected to gateways: no peer-to-peer connections yet" or "Connected, but NAT traversal is failing";
-- when in trouble: "Unable to connect: check firewall and network settings" or, since v0.2.178, "Version mismatch: this Freenet is older than the network needs. It normally updates itself; to update now, run freenet update, or download the latest from freenet.org." (before v0.2.178: "Version mismatch: update required");
+- when in trouble: since v0.2.181, "Unable to connect to Freenet. Your internet connection may be down, or something may be blocking UDP port &lt;port&gt;. Try these in order:", then three steps: check that this computer is online; allow Freenet to use that UDP port in this computer's firewall; forward that UDP port to this computer on your router. It ends "Freenet keeps trying to connect in the meantime." &lt;port&gt; is your node's own peer port (for example 31337). Before v0.2.181 this read "Unable to connect: check firewall and network settings". On a version mismatch you see only "Version mismatch: this Freenet is older than the network needs. It normally updates itself; to update now, run freenet update, or download the latest from freenet.org." (since v0.2.178; before: "Version mismatch: update required"). A node started with `freenet local` shows "This node runs in local mode, so it does not connect to other peers.";
 - on a healthy node with a resource problem: "Compile isolation is requested but not running on this node" or "Node is short of memory under its service limit".
 
-**Dashboard wording (since v0.2.177).** When your node has connections, the browser tab title reads "Freenet: 4 peers" ("Freenet: 1 peer" for one). It used to read "(4) Dashboard", which looked like unread messages. A node in trouble still shows "⚠ Dashboard", and one still trying to connect shows "⚡ Dashboard". Once your node knows its external address, the status card adds: "Peers you connect to can see your IP address, and the Peers list below shows theirs. Freenet is not an anonymity network." with a link to the FAQ. This is not new behaviour; the dashboard now says it. If some NAT hole-punch attempts failed but not all, the card adds "Failed attempts are normal: many peers sit behind routers that block unsolicited connections, and your node keeps trying others." You can ignore occasional failures. If every attempt fails, you get the port-forwarding advice as before.
+**Dashboard wording (since v0.2.177).** When your node has connections, the browser tab title reads "Freenet: 4 peers" ("Freenet: 1 peer" for one). It used to read "(4) Dashboard", which looked like unread messages. A node in trouble still shows "⚠ Dashboard", and one still trying to connect shows "⚡ Dashboard". Once your node knows its external address, the status card adds: "Peers you connect to can see your IP address, and the Peers list below shows theirs. Freenet is not an anonymity network." with a link to the FAQ. This is not new behaviour; the dashboard now says it. If some NAT hole-punch attempts failed but not all, the card adds "Failed attempts are normal: many peers sit behind routers that block unsolicited connections, and your node keeps trying others." You can ignore occasional failures. If every attempt fails, you get the port-forwarding advice as before. Since v0.2.181 these lines are not shown while the red "Unable to connect" message is up (see below).
+
+**One cause when disconnected (since v0.2.181).** When your node has no peers, the Apps notice and the Diagnostics status card show the same message and steps. While that red message shows, the card no longer adds "Failed attempts are normal" or a separate "All NAT traversal attempts have failed" line. On a version mismatch the dashboard does not suggest opening a port and does not show "Port may be blocked": update instead. In the failure list, a gateway that failed several times shows on one line with a count, such as "(3 times)". Only the last 20 failures are kept, so "(20+ times)" is a minimum. There is nothing to configure.
+
+**The dashboard says when your node stops answering (since v0.2.181).** An open dashboard page refreshes from your node every 5 seconds (every 60 seconds in a background tab). Before v0.2.181, if the node crashed, hung or was stopped, the page kept showing its last numbers, so a dead node could look healthy. Now, after three failed refreshes in a row, a red notice appears under the header: "This page cannot reach the Freenet node. The node last answered &lt;time&gt;, and the numbers below are from then. This page will update by itself when the node answers again." The time is shown in your browser's local format. The tab title becomes "⚠ Node not responding", the tab icon a red circle with a white cross, and the uptime reads "Not responding". In a visible tab this usually takes about 15 seconds after a crash and about 45 seconds after a hang. Switching back to the tab triggers a refresh, so it can be sooner. A background tab makes up to two quick retries, so its title usually changes sooner than 60 seconds. The notice shows on every dashboard page and clears by itself once the node answers. If you see it, check that Freenet is running (`freenet service status`, or your service logs) and restart it if needed. One slow refresh does not trigger it. There is nothing to configure.
 
 Otherwise the Apps tab shows no status. To open the diagnostics directly, go to `http://127.0.0.1:7509/#diagnostics`. Bookmark it if you check your node often. `#apps` opens the Apps tab. The dashboard remembers your tab until you close that browser tab, and the refresh every few seconds keeps you on it. The cards themselves are unchanged, and there is nothing to configure. When the rest of this manual names a dashboard card, look for it on the Diagnostics tab.
+
+**Known apps shown by name (since v0.2.181).** On the Apps tab the app list now sits under the heading **Apps** (before: "Freenet Links"), and each app has a one-line description. The same six apps are now named wherever their contracts appear on the Diagnostics tab. In the Hosted and Subscribed tables the name comes before the short contract key. The Subscribed filter box matches the name, so typing "River" finds River Chat. The Hosted table normally shows its first 20 rows. It now always lists these apps too, wherever they rank. If that adds rows, the footer adds ", plus N from the Apps tab". A known app's contract page shows the name in its heading and tab title, with an **Open &lt;name&gt;** link. Names come only from a list built into Freenet that matches the whole contract key. A contract's own claims are never used, so a look-alike with a different key shows only its key. There is nothing to configure.
 
 **Peer pages, and the new `/routing` page (v0.2.142).** Each peer your node is
 connected to has its own page (`/peer/{address}`, since v0.2.136). In v0.2.142
@@ -482,6 +490,13 @@ to the dashboard when it shipped; v0.2.139 adds the link.)
 **Download totals now include QUIC (since v0.2.162).** Before v0.2.162, data your node received over QUIC was not added to the **Data Transfer** card's lifetime Download total or to each peer's received bytes. Data it sent over QUIC was counted in Upload. A default node has sent data over QUIC since v0.2.158 (§6.2), so Download could read well under half of Upload when real traffic was much more even. Now QUIC data is counted on both sides. Expect the Download total to grow faster after you upgrade. Received QUIC traffic is counted as the data it carries, not the whole packet, so it reads a few percent low (about 4% on a large transfer). There is nothing to configure.
 
 **Per-peer byte counts start fresh on each connection (since v0.2.176).** The peer list shows the bytes your node sent to and received from each connected peer. Earlier versions cleared a peer's counts when it disconnected. But late traffic from the old connection, such as a closing message, could bring the old count back, so a reconnected peer could show bytes from its earlier connection. Since v0.2.176, counts are cleared when the peer's last connection closes, and late traffic from it is ignored until a new connection starts. Separately, short-lived peer connections that drop are now removed from the peer list, where earlier versions could keep showing them. The lifetime, Today and This month totals are not affected. There is nothing to configure.
+
+**Dashboard labels corrected (since v0.2.181).** Some Diagnostics figures were labelled as something they were not. Since v0.2.181:
+
+- The node status tile **Conn attempts** is now **Failed connection attempts**. It only ever counted failures. With no connections, the line under it now reads, for example, *"3 connection attempts have failed since this node started 2m ago. Retrying..."* (before: *"Attempted 3 connection(s) over 2m"*). If nothing has failed, the line is hidden.
+- The **Data Transfer** card says which period each number covers. **Uploaded** and **Downloaded** sit under *"Since this node started"*. With telemetry on, the node resets its other transfer counters at each telemetry report. The remaining rows (**Fastest upload**, **Uploads (avg time)**, RTT and cwnd) then sit under a second heading, such as *"Recorded in the last 23s"*. With telemetry off, one heading covers every row.
+- The upload peak, once shown as "(peak …/s)" in the Uploaded line, is now its own row, **Fastest upload**. The cwnd row shows **avg/min** only. The **LEDBAT slowdowns** row is gone. The cwnd peak and the slowdown count could include values from before the period, so they did not match it.
+- If you open the dashboard before the node knows its identity, the peer ID and public key in the header show "?". They now fill in, with their copy buttons, at the next refresh. You no longer need to reload.
 
 **Red no longer means "normal" (v0.2.141).** Until this release the dashboard
 painted some perfectly ordinary states in warning colours: the operations
@@ -526,7 +541,7 @@ If you run a gateway, this is limited so it cannot fill your node. It applies on
 
 **New look (since v0.2.172).** The dashboard and its peer, contract and routing pages now use the Freenet visual style, with the Freenet logo and new fonts (Inter and IBM Plex Mono). The pages follow your system's light or dark setting and are dark if your system has no preference. If you choose light or dark yourself, the dashboard remembers that choice in your browser and uses it instead of the system setting. The colours in the network ring follow the theme, and flagged contracts are now marked by size and shape instead of a glow. The fonts and logo are built into the node and served by it under `/dashboard-assets/`, so the dashboard still loads nothing from the internet. The cards, controls and settings are unchanged.
 
-## 4. Using Freenet Applications
+## 4. Using Freenet Applications <span class="badge badge-upd">UPDATED</span>
 
 Freenet apps are ordinary web apps loaded through your node. The flagship
 application today is **River** (<https://freenet.org/>) — decentralized group
@@ -568,6 +583,8 @@ that looked broken may simply have been mis-reported:
 - If a web app's files cannot be unpacked, your node logs `web archive not unpacked: ...` and remembers that this version is broken. A reload shows the error at once instead of unpacking again. When the app publishes a new version, your node tries again.
 - When a delegate fails or cannot be found, the node logs the ERROR where it happened. The copies at the client and contract layers are now DEBUG, so you should see fewer duplicate ERROR lines. "GET with subscribe=true but no subscription_listener" is no longer a WARN; it is normal for HTTP clients.
 
+- Since v0.2.181 two internal contract-handler queues have fixed size limits (4096 replies to apps, 65,536 disconnect and eviction events). A node that cannot keep up logs once "A contract-handler queue is half full: its consumer is not keeping up.", and a dropped reply logs "Dropped a client response: the client event loop is not taking responses and its queue is full" (at counts 1, 2, 4, 8...); the app should retry. If you see that line often, your node is overloaded: report it with your logs.
+
 **Large uploads from one connection are queued (since v0.2.177).** An upload is "large" (a streaming PUT) when its data, code and parameters together are over the streaming threshold, 64 KiB by default. Most uploads that include contract code are. Before v0.2.177 an app could start any number at once, and on a slow link a burst of about a hundred made them all time out, along with other apps' uploads. Now each client connection runs at most 4 large uploads at a time, and up to 64 more wait their turn in order. A burst still completes, just more slowly. Past that, the extra uploads are refused with an error containing "too many streaming PUTs queued for this client (4 in flight, 64 waiting); retry once some have completed", and the node logs "Refused a streaming PUT: the client has too many queued" at INFO. While a contract's upload waits, that connection's reads, subscriptions and updates of the same contract wait until the upload starts. Small uploads, other connections and delegates are not held back. A closed connection's waiting uploads are dropped. The 4 and 64 limits are fixed.
 
 **Apps can go fullscreen (v0.2.136).** The sandbox your node runs an app in now
@@ -576,6 +593,8 @@ app. A second fix in the same release means a **streaming upload that fails
 while being relayed now reports the failure upstream instead of going quiet** —
 the same class of "looked like a hang, was actually an unreported error" that
 §4's earlier fixes addressed.
+
+**App downloads work in Firefox and Safari (since v0.2.181).** Before v0.2.181, when an app saved a file to your computer (an "Export" or "Backup" button, for example), nothing happened in Firefox or Safari. No file arrived and no error showed. Chromium browsers were not affected. The page your node wraps around each app did not allow `blob:` links, which browsers use for files an app creates. Since v0.2.181 it does, so the download arrives as usual. The app's sandbox is otherwise unchanged. There is nothing to configure. If a save button still does nothing, check that your node runs v0.2.181 or later (`freenet --version`) and reload the app.
 
 **Delegates can reach the network now (v0.2.135).** Previously a delegate — the
 part of an app that runs only on your machine and holds your private data — could
@@ -591,6 +610,12 @@ subscription** rather than refusing the new one — so a busy subscription stays
 live while a dormant one is quietly dropped. The cap is deliberately **not
 configurable**: a tunable limit would mean the same app works on some peers and
 not others, which is precisely the non-uniformity Freenet avoids.
+
+**Contracts a delegate creates are now published (since v0.2.181).** A delegate can store a contract by PUTting it. Before v0.2.181, your node saved the contract and reported success, but only sent it to nodes that already had it. A brand-new contract has none, so it stayed on your node alone. Others could not find it, and it was lost if your node went away. Since v0.2.181 your node also publishes the contract to the network after saving it.
+
+The delegate gets its answer once the contract is saved locally. Publishing happens in the background. If your node has not joined the network yet, it waits, for up to 24 hours. Your own apps can still read the contract meanwhile. A failed publish is retried a few times, about 8 minutes in total, with waits growing from about 15 seconds to about 4 minutes. At most 8 publishes run at once (4 per delegate), and up to 1024 more can wait (256 per delegate). When the queue is full, the delegate's PUT fails with "contract stored on this node but not published: too many contracts are waiting to be published". The contract is still saved, and the app should try again. These limits are fixed.
+
+Log lines you may see: INFO "A contract a delegate PUT will be published once this node has joined"; WARN "Giving up on publishing a contract a delegate PUT" (or "...: this node has not joined"); WARN "Not publishing a contract a delegate PUT" if the contract was banned meanwhile. An occasional give-up usually means a poor connection. If you see many, check your node's connectivity.
 
 **Delegate subscriptions now survive a restart (v0.2.137).** Until this release,
 restarting your node silently dropped every subscription a delegate held: the
@@ -625,6 +650,8 @@ instantly:
   key, and subscriptions deliberately do not migrate to it. After an app updates
   its delegate, expect that delegate to re-subscribe from scratch.
 
+**Apps with many subscriptions keep getting updates (since v0.2.181).** Your node holds each subscription as an 8-minute lease and renews it every 2 minutes. Before v0.2.181 it renewed at most 10 subscriptions every 30 seconds. If an app subscribed to many contracts at once (one app can hold up to 500), only about 40 were renewed in time. The rest expired silently, and the app stopped getting updates for them until it subscribed again. Since v0.2.181 the node can renew up to 167 every 30 seconds, closest-to-expiry first. That covers one app's full 500 made at once, or about 2,000 spread over time, if nothing else is due then. Two such apps subscribing at the same moment can still go over, and some leases can expire. There is nothing to configure. If you send telemetry, two new counters show whether your node keeps up: `subscription_leases_lapsed_total` and `subscription_renewals_deferred_total`.
+
 **A stranded-transfer bug is fixed (v0.2.138).** When a large transfer's data
 fragments overtook the message describing them — ordinary network reordering —
 the two halves could fail to find each other and the transfer was left hanging.
@@ -638,11 +665,17 @@ If you run a node that many people reach through a reverse proxy: a single deleg
 
 **Saves no longer pause for minutes (since v0.2.147).** When an app saves something, such as a message, a post or a settings change, your node first sends a short summary to a nearby peer to see whether it already has that data. If the reply to that check got lost, older nodes waited a timeout that grew with the size of the app's data before they sent the full data. For River rooms that wait was about 1.5 to 2.5 minutes. The save did go through in the end, but the app looked frozen in the meantime. Since v0.2.147 the node stops waiting for a lost reply after a few seconds (at most about 15 with default settings) and sends the full data straight away. You don't need to do anything, and there is nothing to configure. If your node log shows the line "PUT summary-first: probe timed out; falling through to full-state driver", this fallback ran. It is normal and the save still completes. If a save still takes minutes, the cause is something else: work through §7 and §11.
 
+**Publishing no longer waits on a silent peer (since v0.2.181).** Before sending a new contract, your node may ask the next peer whether it already has the contract code. If that peer did not answer within 60 seconds, older nodes kept the upload waiting until a later stall timeout, so the publish looked stuck. Since v0.2.181 the node gives up on that peer after 60 seconds, skips it for this publish, and tries another peer at once. This is not counted as a failure, because the silent peer may have stored the contract anyway. If no other peer works, the publish ends as a timed-out publish did before, and the log shows WARN "PUT code-hash (loopback): hop timed out; ending the originator's attempt". Now and then is harmless. If it appears often, your node may have trouble reaching peers (§7, §11). There is nothing to configure.
+
 **Large website updates are no longer lost after reporting success (since v0.2.174).** When you update an app or website that another peer already holds, your node first checks with that peer and then sends only the change. For a website the change is the whole site, because each publish replaces it. Older nodes sent that change once and never learned whether it arrived. If the connection dropped a large transfer, the publish still reported success, but the network kept the old version. Since v0.2.174, when the change is larger than the streaming threshold and at least half the size of the full data, your node sends the full data the normal way instead. That path notices a dropped transfer, then retries or reports a failure. You upload about the same amount of data as before. There is nothing to configure. The log line "PUT summary-first: outcome" then shows `delta_too_large` with `full_state_followed` set to true. One gap remains: a transfer that stalls without the connection dropping can still end as a local success. If an update does not show up elsewhere, try publishing it again.
 
 **Back and Forward work properly inside apps (since v0.2.172).** Before v0.2.172, if you moved between pages inside one Freenet app and pressed your browser's Back button, the app page went back but the address bar kept showing the later address, and the Forward step was lost. Since v0.2.172, Back and Forward move the page and the address bar together, one step at a time. The address bar now also keeps the page's own `?…` parameters, so reloading it or bookmarking it brings you back to the same page. The node's internal routing and access-token parameters are removed from what the address bar shows. You don't need to change anything. In the rare case that the browser refuses the shell's in-place navigation, the console shows `freenet shell: location.replace on the app frame failed; falling back to iframe.src, Back may step the frame only`, and Back may then step only the app content. Please report it if you see this.
 
+**App pages follow dark mode (since v0.2.181).** In dark mode, mainly in Safari on iPhone and iPad, a dark app could show white browser bars, a white strip under the notch or home bar, or a white area when you scrolled past the edge. The page your node wraps around each app now turns near-black in dark mode, so those areas match the app.
+
 **Apps can stop following a contract (since v0.2.178).** An app on your machine can now tell your node it no longer wants updates for a contract without closing its connection. Before v0.2.178 the node answered such a request with "unsupported contract operation: this node does not support the requested operation type", and the app kept the subscription until it disconnected. Now the node stops sending that app updates for the contract and frees one of the app's subscription slots. Each app connection can hold up to 500 subscriptions. Past that, new ones are refused with an error that contains "per-client subscription limit (500) reached". If nothing else on your node still uses the contract, your node also stops following it on the network, which saves update traffic. There is nothing to configure. Apps built against an older freenet-stdlib simply do not send this request.
+
+**Unresponsive apps are disconnected, and a closed app's subscriptions are released (since v0.2.181).** Your node pings each app on the local API every 30 seconds. Since v0.2.181, if an app has left a ping unanswered for 5 minutes and sent nothing since, the node closes its connection and logs at INFO "Closing a WebSocket connection whose client stopped answering pings". Before, a frozen tab, a crashed tool or a half-dead link could keep its connection, and its subscriptions, forever. Five minutes is enough for a large upload over a slow link. A command-line tool that stops reading replies for more than 5 minutes is also disconnected and must reconnect. Apps that answer pings stay connected. Also since v0.2.181, when an app's connection closes for any reason, the node removes every subscription that app held, including under `freenet local`. You may see INFO "Cleaned up subscriptions for disconnected client". Before, such subscriptions could linger, and each later update logged the ERROR "Failed to send update notification to client (channel closed)". That message is now debug-level only. The deadline is fixed; there is nothing to configure.
 
 ### 4.1 When an app asks to run in the background <span class="badge badge-upd">UPDATED</span>
 
@@ -743,6 +776,8 @@ The grant works only for that one extension. Another web page cannot use it, and
 
 The same restrictions apply as for desktop programs: requests are accepted only from this machine, never through a reverse proxy that adds forwarding headers, and never on a hosted node. A refused connection gets an HTTP 403 error. Your node checks the address the browser reports, so ordinary web pages cannot pretend to be an extension. It does not stop one extension that can rewrite request headers from claiming another extension's address. That extension would still need the other one's token. Install only extensions you trust. There is nothing to configure.
 
+**Firefox extensions (since v0.2.181).** In v0.2.180 a Firefox extension's approval page did not open. The browser showed an HTTP 403 page saying "open this page directly from the program that asked". Firefox reports a tab an extension opens as a load from another site, and the node refused it. Since v0.2.181 the node accepts such a load, but only for a live request a browser extension made. Desktop programs are not affected. There is nothing to configure. Every refused load now reads "open this page directly from the program that asked; if the request has expired, start again there". If you see it, the request may have expired: ask the extension to connect again. Do not open an approval link that a web page or a message gave you.
+
 **Limits on what contracts and delegates hand back (since v0.2.157).** Error and log messages from a contract or delegate are cut to 1 KiB before your node logs them or passes them to an app, ending with a note such as "... [truncated, N bytes total]". One delegate run may produce at most 4096 messages and 128 MiB of output, and one request to a delegate at most 256 MiB in total; a result over these is rejected as a delegate error. Your node also checks every memory location a contract returns against that contract's own memory: a bad one fails only that operation, with an error including `WASM module returned an invalid memory reference: ...`, where before a buggy or malicious contract could read or write outside its sandbox or panic and crash the node. If you keep seeing that error for one contract, the contract is broken; tell its app's author. Delegate results are not checked this way yet (#6217). Nothing to configure.
 
 **Faster delegate replies on a busy node (since v0.2.157).** A request to a delegate that is not already busy now starts at once, instead of queueing behind all the node's contract work (where a 1 ms request could wait seconds). Requests to a busy delegate, registrations and removals still go through the main queue. The new queue holds 128 requests, the last 16 kept for apps on your own machine (hosted-mode users count as remote). When it is full a request is refused at once with an error, and the node logs "Refused a delegate request: the delegate lane is full" (or "Refused a non-local delegate request: the delegate lane's intake is full apart from its local reserve") on the first refusal and each time the total doubles. Seeing these often means something is sending far more delegate requests than usual.
@@ -785,6 +820,10 @@ The same restrictions apply as for desktop programs: requests are accepted only 
 A domain owner publishes a CNAME (or matching A/AAAA records) to one of your targets, plus a TXT record `_freenet.<their host>` containing `contract=<contract id>`. The node checks both in DNS and caches the answer for the records' TTL (30 seconds to 1 hour). Owners can test their setup at `https://<your host>/v1/hosted/domains`. If your public site uses a path allowlist, add `/v1/hosted/domains*` to it. You need a TLS front end that issues certificates on demand. With Caddy, use `on_demand_tls { ask http://127.0.0.1:<ws-api port>/v1/hosted/custom-domains/authorize }` and a catch-all `https://` site that sets `X-Freenet-Custom-Domain-Site: 1`. Your own site blocks must strip that header. The authorize endpoint answers only loopback requests that carry no forwarding headers, so do not expose it publicly. The full Caddyfile is in docs/custom-domains.md. The node approves at most 30 new certificate names an hour, and at most 5 of them can come through an ordinary wildcard DNS record. It records approved names in `custom-domain-certificates.txt` in its secrets directory.
 
 When upgrading: with custom domains on, a request that carries a forwarding header (`X-Forwarded-*`, `Forwarded`, `X-Real-IP`) and has a `Host` of `localhost` or an IP address is refused with HTTP 421. A reverse proxy must pass the browser's `Host` through unchanged. Nodes without `custom-domain-targets` are not affected.
+
+**Per-domain limits and a clearer hosted bar (since v0.2.181).** The node now limits each registered domain (per the public suffix list), so one domain owner cannot use up what all domains share. Each registered domain gets at most 5 new certificate names an hour and 30 certificate (`ask`) lookups a minute for names not yet approved. It can have at most 2 `ask` lookups, 4 serving lookups and 2 verification-page checks running at once. Until a name has served a request, its certificate approvals are also capped each hour: 10 per name and, after each name's first approval, 30 per registered domain and 60 in total. Once a name has served a request, these approval caps no longer apply, so its renewals are not capped by them. The node records this as a `served <name>` line in `custom-domain-certificates.txt`. Do not remove those lines. If a new domain owner reports that their certificate is not issued yet, the hourly limits may be full: wait up to an hour and try again.
+
+On a custom domain, the hosted bar now names the hostname ("You are on &lt;host&gt;.") and warns that whoever controls that host can read the visitor's access key. Its Account menu there has no "Restore from key" or "New ID". "Copy key", "Move to my peer" and "Export data" remain. Hostnames listed in `identity-handoff-origins` count as your own and keep the full menu.
 
 **Capping how many people use a hosted node at once (since v0.2.172).** On a node in hosted mode you can limit how many users are active at the same time with `--hosted-max-active-users N` (env `HOSTED_MAX_ACTIVE_USERS`, config `hosted-max-active-users`). A user counts as active while they have a client-API connection open, and an idle open tab counts. The default is `0`, which means no limit. The setting has no effect on a node that is not in hosted mode.
 
@@ -843,8 +882,8 @@ url-handler register` puts it back. Installs without the service (Nix,
 your computer, so the handler treats every link as hostile:
 
 - A link can only choose **which contract** to open. The scheme, host and port
-  are fixed by the handler — always your own node at `127.0.0.1` — so a link
-  cannot send your browser anywhere else.
+  come from your own node's config, not from the link, so a link cannot send
+  your browser anywhere else.
 - The link is passed to the browser as a single argument after a literal `--`,
   never through a shell, so it cannot smuggle in extra options.
 - The handler **never starts a stopped node** (that would fight with the service
@@ -853,12 +892,18 @@ your computer, so the handler treats every link as hostile:
   On macOS, opening the link launches `Freenet.app` exactly as a double-click
   would.
 
+**Which address a link opens (since v0.2.181).** The link handler reads `ws-api-address` (default `::1`) and `ws-api-port` (default `7509`) from your node's `config.toml`. It opens the link only after something answers Freenet's `/v1/version` on that address. `0.0.0.0` and `::` are treated as `127.0.0.1` and `[::1]`. If the same node also answers on `127.0.0.1`, checked by the node's instance id (the new `x-freenet-instance` header on `/v1/version`), the browser opens `http://127.0.0.1:7509/…`. Before v0.2.181 the handler always used `127.0.0.1` and ignored `ws-api-address`. If another program held `127.0.0.1:7509`, such as an `ssh -L` tunnel, the link went to it or said Freenet was not running. A node set to a specific address also showed as "not running". Now another program on `127.0.0.1` is not used in place of your node, because its instance id does not match. If you set `ws-api-address` to a LAN address, links use it only while this machine still holds that address. An app opened at `http://[::1]:7509/…` works in Chrome and Firefox but not Safari. Use `http://127.0.0.1:7509/` there.
+
+**Node in Docker, links on the host.** The host still needs Freenet installed to register the link handler. Since v0.2.181 the handler tries `[::1]` by default, and the usual Docker port mapping does not publish it. Add `ws-api-address = "127.0.0.1"` to the host's Freenet `config.toml` (create the file if it is missing).
+
 Links that were shared earlier in the `freenet://…` form still work.
 `freenet.org/open` now emits the form without `//`, because some desktops (KDE
 among them) lowercase what they take to be a host name, and in the `//` form
 that is the contract id, which is case-sensitive.
 
 **If your node is still connecting.** Right after the node starts, it needs a moment to join the network. If you open an app link during that time, you see a *Connecting to Freenet...* page. Since **v0.2.145**, that page stays on the app's address and tries again every few seconds for up to two minutes. The app opens by itself once the node has joined, with the link exactly as it was shared, including any parameters and `#…` part. Earlier versions sent you to the dashboard after three seconds, so you lost the link and had to open it again. If the node still hasn't connected after two minutes, you are taken to the dashboard, where you can check its status. While the page waits, your address bar may briefly show an extra `_freload=…` parameter. Freenet uses it to limit how long the retries run. It is removed once the app loads, and the app never sees it. (Retrying needs JavaScript. With JavaScript turned off, you still go to the dashboard.)
+
+**If your node can't reach the network (since v0.2.181).** With no connections at all (internet down, a firewall, or no gateway answering), an app link shows the *Connecting to Freenet...* page above. Before v0.2.181 the node searched until it gave up, then showed a "not found" / *Loading contract…* page, as if the app did not exist. Now it can stop early, after searching for at least about 15 seconds. It stops only when every gateway dial made since your request has failed and none is still running. Gateways waiting to retry are not counted. When in doubt the node keeps searching, so a node that is just slow to connect keeps trying. The page is sent as HTTP 503 with `Retry-After: 60` and `Cache-Control: no-store`. Apps on the WebSocket API get a "not connected" error, not "not found". The log shows INFO "GET client: this node is not connected to any peer or gateway; returning a not-connected error to client" and "not connected; cannot get contract `<id>`: ...". Earlier versions logged an ERROR, "error getting contract". If you see these, check your network and run the health check (§7). Once the node connects to any peer, requests search normally again. There is nothing to configure.
 
 **Live updates right after startup.** An app you open while your node is still joining the network follows its contracts through the gateway your node first connected to. That gateway can answer your node, but it can't pass on later changes to it. Before **v0.2.146**, such an app could load normally and then show no new messages or changes for several minutes (up to about six), until the node's regular renewal happened. Since **v0.2.146**, your node remembers which subscriptions it made this way. As soon as it has a proper connection to the network, it renews them through that connection. If that doesn't work, it tries again every two minutes until it does. There is nothing to configure. If an app opened right after a restart seems frozen, wait a minute or two before you reload it.
 
@@ -870,7 +915,7 @@ that is the contract id, which is case-sensitive.
 
 # Part III — Operating Your Node
 
-## 5. The Service: Day-to-Day Control
+## 5. The Service: Day-to-Day Control <span class="badge badge-upd">UPDATED</span>
 
 All service management goes through `freenet service …`. On Linux these commands
 drive systemd (user service by default; add `--system` everywhere if you
@@ -892,6 +937,10 @@ installed system-wide); on macOS, launchd; on Windows, the tray wrapper.
 next boot. `disable` writes a persistent marker that makes the node refuse to
 run until you `enable` it again. Use `disable` when you want Freenet off for a
 while on a laptop, for example.
+
+**`freenet service disable` works on Windows (since v0.2.181).** Before v0.2.181, on Windows, `freenet service disable` wrote its marker to the Roaming folder (`%APPDATA%\The Freenet Project Inc\Freenet\config`). The node reads its config from the Local folder (`%LOCALAPPDATA%\The Freenet Project Inc\Freenet\config`), so it never saw the marker and kept running. `freenet set-telemetry-preference` had the same problem: an answer saved there never took effect. Since v0.2.181 these commands use the node's Local folder. If an older version left a marker behind, `freenet service status` prints "Note: an older version wrote a disable marker to ..., where the node never looked, so the daemon is NOT disabled. `freenet service enable` removes it; run `freenet service disable` again if you meant to disable it." `freenet service enable` deletes the stale marker and prints "Removed a disable marker an older version left at ... (it had no effect)." A telemetry answer in the old location is ignored, so the installer asks again. Also since v0.2.181, `freenet service stop` and `disable` work when run from PowerShell 7. Before, their process listing failed there, so they stopped nothing and the old node kept running. Linux and macOS were not affected.
+
+**`service disable --system` really keeps a system node off (since v0.2.181, Linux).** On system-wide installs, `sudo freenet service disable --system` used to write its marker into root's config directory. The node runs under the service account and looks in its own config directory, so it never saw it. The command only restarted the node, which came back after the next reboot. `enable --system` and `status --system` checked the same wrong place. Since v0.2.181 these three commands use the service account's config directory and write the marker as that account. If you ran `disable --system` on an older version and the node still runs, run it again after upgrading. If your unit file may point the node at a different config directory, the command stops and asks you to name it: `sudo freenet --config-dir <DIR> service disable --system`. That directory must hold the node's config file (`config.toml`). If you run `disable` or `enable` without `sudo`, you get "the system service runs as another account (uid N), so this needs root; try:" followed by the command to run.
 
 > **Stopping the node on purpose is no longer mistaken for a crash** (v0.2.135).
 > The supervisor counts crashes to decide whether a freshly updated version
@@ -941,7 +990,7 @@ On its first run, `freenet local` copies its starting settings from the shared `
 
 If an older `freenet local` already moved your service to another port or into local mode, upgrading does not undo it. Fix the `mode` and `ws-api-port` lines in the shared `config.toml` by hand, then restart the service.
 
-### 6.2 Options you're most likely to touch
+### 6.2 Options you're most likely to touch <span class="badge badge-upd">UPDATED</span>
 
 Every option can be given as a CLI flag or an environment variable:
 
@@ -1085,6 +1134,8 @@ To keep your data on UDP, set `quic-data-percent = 0` (or `transport-quic = "sha
 **Contract code is not re-sent to peers that have it (since v0.2.170).** On GET and PUT your node now sends the code hash first. If the other peer already has that code, only the state is sent. Both peers must run v0.2.170 or later; otherwise the full code is sent as before. A stored copy that fails the hash or size check is ignored and the full code is transferred. The node then logs a WARN such as "Evicting corrupted contract code entry from in-memory code cache" or "Contract .wasm blob on disk exceeds MAX_MODULE_BYTES; refusing to load" or "Contract .wasm payload on disk exceeds MAX_MODULE_BYTES; refusing to serve". If these keep appearing, check the disk holding your data directory.
 
 **Peers default to 64 connections (since v0.2.169).** From v0.2.169, an ordinary (non-gateway) peer holds at most 64 connections by default (`max-number-of-connections`, `--max-number-of-connections`). Gateways keep the default of 200. Before v0.2.169 every node defaulted to 200, and that value was written into `config.toml`. On upgrade, a peer whose `config.toml` says `max-number-of-connections = 200` runs with 64 instead, even if you typed 200 yourself. It logs this at INFO as "Migrating persisted legacy max-number-of-connections default to small-world cap". To keep 200 on a peer, pass `--max-number-of-connections 200` on the command line or set it in the environment, or write a different value in `config.toml`. Any value other than 200 in `config.toml` is kept. The migration is also skipped when `min-number-of-connections` is above 64. Since v0.2.175 it applies only to a `config.toml` without `config-format` (written before v0.2.175). In a newer file, `max-number-of-connections = 200` is your choice and is kept. A gateway keeps any value written in its `config.toml`, and uses 200 when the key is absent, except that a peer newly switched to gateway mode whose `config.toml` holds the peer default 64 uses 200. Because `quic-max-paths` defaults to the connection limit, it is 64 on peers too. The QUIC memory cap above can lower the running limit further. Also since v0.2.169, the node merges bursts of updates to the same contracts into one broadcast over a 100 ms window, so neighbours get fewer redundant update messages. There is nothing to configure.
+
+**Minimum connections and the `--help` text (since v0.2.181).** Your node tries to keep at least 25 connections (`min-number-of-connections` in `config.toml`, `--min-number-of-connections`, or `MIN_NUMBER_OF_CONNECTIONS`). Before v0.2.181, `freenet --help` said the default was 10. That was wrong: the node has used 25. `--help` now shows 25. The maximum (64 on peers, 200 on gateways) was already shown correctly. Behaviour is unchanged. If you set a minimum of 10 because of the old help text, you lowered it below the default: remove the setting to go back to 25.
 
 **QUIC crash breaker (rule by role since v0.2.160).** Every node that runs QUIC has a crash breaker. It keeps a marker, `quic-crash-breaker.json`, in the node's data directory. The rule depends on the node's role.
 
@@ -1259,7 +1310,7 @@ you will see them in logs and `systemctl` output:
 
 | Exit code | Meaning |
 |---|---|
-| `0` | Clean, requested shutdown. Normal. Since v0.2.174 the node no longer exits with 0 when its update checker dies (see `46`). |
+| `0` | Clean, requested shutdown. Normal. Since v0.2.174 the node no longer exits with 0 when its update checker dies (see `46`). Since v0.2.181 the macOS service, the macOS menu-bar app and the Windows tray app stop only when they themselves are asked to stop (launchd stopping the service, or Quit/Stop in the tray). Any other exit 0, for example after `kill <node pid>`, is restarted (§11.1). |
 | `42` | "Restart me." Usually this means a new release is available, and the supervisor runs `freenet update` and restarts. It is also used when the node's network listener stops for good. During an upgrade this is **normal and healthy**. If it repeats without an upgrade, see §11.1. |
 | `43` | "Another Freenet node is already running on the dashboard port." The node checks the port before it starts. If it cannot tell what is listening, it also reports 43. The wrapper resolves genuine orphan conflicts itself; if you see this repeatedly, see §11.2. |
 | `45` | "I crashed right after starting." The node's listener, QUIC socket or database failed fatally within 60 seconds of starting. Only supervisors that understand it get this code: Linux systemd units from `freenet service install`, the runit service (since v0.2.180), Docker, and, since v0.2.168, the macOS launchd service from `freenet service install`. The supervisor runs `freenet update`, which can roll back a bad update or install a fix. If that changes the binary, the node restarts at once. Otherwise the supervisor waits and counts it as a crash. Older supervisors, the macOS menu-bar app and the Windows tray app still get `42`. |
@@ -1277,7 +1328,7 @@ The self-check is designed so that **every failing step points at a fix**:
 - Anything you can't classify → generate a diagnostic report (§10) and ask for
   help (§12).
 
-## 10. Diagnostic Reports
+## 10. Diagnostic Reports <span class="badge badge-upd">UPDATED</span>
 
 When you need help — or want a snapshot of node health for your own records —
 generate a diagnostic report:
@@ -1311,6 +1362,8 @@ location, public address, connected peers' addresses and the keys of contracts
 you subscribe to. It then asks `Upload this report to https://...? [y/N]`.
 Type `y` or `yes` to upload. Any other answer prints "Report not uploaded.",
 shows your description again so it is not lost, and suggests `--local <PATH>`.
+
+**Reports say why logs are missing (since v0.2.181).** If `freenet service report` cannot collect your logs, the summary's "Logs:" line now gives the reason instead of just a size of 0 B. Examples: "no log files found in &lt;log dir&gt;", "log files are empty in &lt;log dir&gt;", or "cannot list log directory &lt;dir&gt;: Permission denied (os error 13)". An unreadable file gives "cannot &lt;action&gt; &lt;file&gt;: &lt;error&gt;", where the action is stat, open or read. If some logs were collected and others failed, the line adds "; incomplete: &lt;reason&gt;". Up to three reasons are listed, separated by "; ", then "; and N more". The same text is saved in the report as `logs_error`, redacted like the rest. A permission error often means you ran the command as a different user from the service. Run it as the service's user, or with rights to read the log directory. There is nothing to configure.
 
 When stdin or stderr is not a terminal (a script, cron or CI), the command
 refuses to upload unless you pass `--yes` (`-y`), and stops with "Not
@@ -1375,7 +1428,7 @@ your (redacted) config and recent logs.
 
 ## 11. Troubleshooting by Symptom
 
-### 11.1 The node won't start, or keeps stopping
+### 11.1 The node won't start, or keeps stopping <span class="badge badge-upd">UPDATED</span>
 
 1. `freenet service logs --err` — read the last few lines; the node states its
    reason for exiting.
@@ -1389,6 +1442,8 @@ your (redacted) config and recent logs.
    unrelated to an update, capture a report (§10) and ask for help (§12).
 
 **macOS command-line service: fast restart loops back off and stop (since v0.2.168).** This applies if you installed with `freenet service install` on macOS. Before, if the node exited with 42 in under 60 seconds and `freenet update` found nothing to install, the launchd wrapper restarted it every 2 seconds forever. Now the wrapper waits 10 seconds, then doubles the wait each time up to 5 minutes. It counts each one as a failure and logs "Rapid exit 42 (Ns < 60s) with nothing to update (exit N, attempt N); backing off N seconds...". A fatal start-up failure in the first 60 seconds now exits with 45. The wrapper then runs `freenet update`. If that rolls back a bad update or installs a newer version, you see "Post-crash update/rollback applied (exit 45); restarting..." and the node restarts at once. If nothing changed, the wrapper logs "Exited with code 45, restarting after backoff...", counts a failure and waits as above. After 50 failures in a row the wrapper gives up. A run that lasts 5 minutes or more clears both the failure count and the wait. An exit 42 after a run of 60 seconds or more is still a normal restart. The wrapper is rewritten automatically when the node updates, so there is nothing to configure. To read these messages, run `log show --predicate 'process == "logger"' --info`. The macOS menu-bar app and the Windows tray app are not affected.
+
+**A node that exits on its own is restarted on macOS and Windows (since v0.2.181).** Before v0.2.181, the macOS command-line service (`freenet service install`), the macOS menu-bar app and the Windows tray app treated any node exit with code 0 as a request to stop. If the node exited 0 by itself, for example because something sent it SIGTERM directly, the wrapper quit too and the node stayed down. Since v0.2.181 the wrapper stops only when it is told to stop: launchd stopping the service (`launchctl`, logout or shutdown), or Quit/Stop in the tray. Any other exit 0 counts as a failure. The wrapper restarts the node after a wait that doubles up to 5 minutes, and gives up after 50 failures in a row. It does not run `freenet update` for this. The macOS service logs "Node exited cleanly (exit 0) without wrapper shutdown signal (attempt N); restarting after Ns backoff...". Once you have asked a wrapper to stop, it just exits, whatever exit code the node then gives. To stop the node for good, stop the service or quit the tray app, not just the node process. There is nothing to configure.
 
 **Update checks blocked after a clock change (fixed in v0.2.174).** The node limits how often it asks GitHub for updates, and it saves that limit with a timestamp. Before v0.2.174, if the system clock was wrong when the timestamp was saved, or later jumped backwards, update checks could stay blocked until the clock caught up. Since v0.2.174 the node discards a saved timestamp more than 10 minutes in the future, and checks resume at once. The log shows "GitHub-poll bucket is dated in the future; starting it afresh" at INFO. There is nothing to configure. Separately, a node whose update checker dies now exits with 46, not 0, so its supervisor restarts it (§8).
 
@@ -1418,8 +1473,12 @@ your (redacted) config and recent logs.
   look for is `freenet pre-flight: stopping orphaned node <pid>`. An existing
   unit picks this up on its own: the next update rewrites a unit file that
   differs from the current template.
-- **Since v0.2.180 the macOS service no longer stops a node you started yourself.** Before v0.2.180, the macOS service wrapper ran `pkill -f "freenet network"` for your user when it started, and again on every port-conflict retry. The tray wrapper and `freenet service doctor` did the same on other Unix systems. That killed any `freenet network` you were running by hand in a terminal, and any separate instance. Since v0.2.180 they stop only a real orphan: a process owned by your user, whose parent is launchd/init (PPID 1), whose program is `freenet` or `freenet-bin` running `network`, and that was not started with `--ws-api-port`, `--config-dir` or `--data-dir`. The orphan gets SIGTERM and up to 12 seconds to exit. It gets SIGKILL only if it is still the same process (same PID and start time). In the service log, look for `Reaping orphaned freenet node PID <pid> (PPID=1)`. If the port conflict continues after 3 attempts, the log says `Port conflict persists after 3 reap attempts (another supervised or non-orphan process may hold the port)`. Then run `freenet service doctor` or stop the other node yourself. Older versions told you to run `pkill freenet` here, and you no longer need to. One exception: if you set up your own LaunchAgent that runs `freenet network` with no flags, the service still treats it as an orphan. Give that instance its own `--config-dir` to keep it running.
+- **Since v0.2.180 the macOS service no longer stops a node you started yourself.** Before v0.2.180, the macOS service wrapper ran `pkill -f "freenet network"` for your user when it started, and again on every port-conflict retry. The tray wrapper and `freenet service doctor` did the same on other Unix systems. That killed any `freenet network` you were running by hand in a terminal, and any separate instance. Since v0.2.180 they stop only a real orphan: a process owned by your user, whose parent is launchd/init (PPID 1), whose program is `freenet` or `freenet-bin` running `network`, and that was not started with `--ws-api-port`, `--config-dir` or `--data-dir`; since v0.2.181, also not one that launchd started directly in your session (see below). The orphan gets SIGTERM and up to 12 seconds to exit (45 seconds since v0.2.181, see below). It gets SIGKILL only if it is still the same process (same PID and start time). In the service log, look for `Reaping orphaned freenet node PID <pid> (PPID=1)`. If the port conflict continues after 3 attempts, the log says `Port conflict persists after 3 reap attempts (another supervised or non-orphan process may hold the port)`. Since v0.2.181 the service also checks for a newer release a few times while this goes on (§13). Then run `freenet service doctor` or stop the other node yourself. Older versions told you to run `pkill freenet` here, and you no longer need to. Before v0.2.181 there was one exception: your own LaunchAgent running `freenet network` with no flags was treated as an orphan. Since v0.2.181 it is not (see below).
 - **An out-of-memory kill of a helper process no longer restarts the node (since v0.2.167, Linux).** The systemd service that `freenet service install` sets up caps memory with `MemoryMax` (2G before v0.2.174; sized for the machine since then, see the next item). Before v0.2.167, if the kernel's OOM killer killed any process in the service other than the node itself, systemd stopped and restarted the whole service. That restart counted toward the crash-loop limit (5 starts in 120 seconds) and, right after an update, toward the crash-loop rollback (§13). So one memory spike in a helper process could stop the service or roll back a good update. Since v0.2.167 both the user unit and the `--system` unit set `OOMPolicy=continue` in their `[Service]` section. The kernel still kills the process that ran out of memory, and the journal still records the OOM kill, but systemd leaves the node running. This needs systemd 243 or newer; older systemd logs the line as unknown and ignores it. You don't need to do anything: the next update rewrites a unit that matches the old template. If you edited the unit by hand and the updater's hash record shows the edit, the updater leaves the unit alone. Then add `OOMPolicy=continue` under `[Service]` yourself and run `systemctl daemon-reload` (with `--user` for a user install), or reinstall with `freenet service install`. On older installs that have no hash record, the updater treats the unit as its own and rewrites it, which drops any hand edits. If the node process itself is OOM-killed, the service still restarts as before.
+
+- **Since v0.2.181 the macOS service clears a leftover node on the same version (exit 43).** Before, on exit 43 the wrapper stopped the port holder only if it was an orphan running a *different* version. A same-version leftover was left alone: the wrapper logged "Another instance (current version) is already running, exiting cleanly" and quit, and the old node kept running unsupervised. Now the wrapper stops any real orphan on exit 43, whatever its version (same rules as above), then restarts the node. The log says "Reaped orphaned freenet node holding the port on exit 43 (attempt N/3), relaunching". After 3 tries it logs "Exit 43 persists after 3 orphan reap attempts ..." and backs off. If no orphan is found, it logs "Another supervised or user-run instance is already running, exiting cleanly" and exits. Other port conflicts still log "Port conflict persists after 3 reap attempts ...".
+- **Your own LaunchAgent is no longer killed (since v0.2.181).** A process launchd runs directly in your user session (one listed by `launchctl list`) is not treated as an orphan, even with no flags. You no longer need `--config-dir` to protect it. A process started with `nohup` or `disown` is not listed there and can still be reaped. If `launchctl list` fails or takes over 5 seconds, the wrapper leaves the process alone, logs "launchctl list failed while checking port holder on exit 43 ...", and retries later.
+- **Orphans get 45 seconds to shut down (since v0.2.181, was 12).** The macOS service, the tray and `freenet service doctor` now wait up to 45 seconds after SIGTERM before SIGKILL, so the node's 30-second shutdown drain can finish. `doctor` prints "Reaping stale 'freenet network' processes (waiting up to 45s for graceful drain)...". A stop or restart that clears an orphan can take up to about 45 seconds longer.
 
 - **The service's memory limit is sized for your machine (since v0.2.174, Linux).** Before v0.2.174, `freenet service install` always wrote `MemoryMax=2G` into the systemd unit, whatever the machine's RAM. Since v0.2.174 both the user unit and the `--system` unit get 3/4 of the machine's RAM, at least 2 GiB and at most 4 GiB, rounded down to a multiple of 128 MiB and written in MiB. Examples: `MemoryMax=2048M` with about 2.67 GiB of RAM or less, `MemoryMax=2304M` with 3 GiB, `MemoryMax=3072M` with 4 GiB, and `MemoryMax=4096M` with about 5.33 GiB or more. If the node cannot read `/proc/meminfo`, it writes 2048M as before. On machines with less than about 5.33 GiB the limit stays below the machine's RAM, so if the node runs away with memory, systemd kills the node instead of the kernel's OOM killer picking some other process. There is nothing to configure. The next `freenet update` rewrites a unit that matches the old template with the new value. It leaves a unit you edited by hand alone. To pick up the new value there, reinstall with `freenet service install` (add `--system` for a system install), or set `MemoryMax=` yourself and run `systemctl daemon-reload` (with `--user` for a user install). Check the value with `systemctl show freenet -p MemoryMax` (with `--user` for a user install).
 - **System-wide installs now set the right owners and permissions (since v0.2.168, Linux).** Freenet runs with a strict umask (077) so its secret files stay private. Before v0.2.168, `sudo freenet service install --system` used that umask for everything it created as root. The unit file `/etc/systemd/system/freenet.service` and its `freenet.service.hash` record could end up readable only by root (mode 600). `~/.local`, `~/.local/state` and `~/.local/state/freenet` in the service user's home could end up owned by root with mode 700. The service user then could not write its logs, and `freenet update` run without root could not read the unit to check it. Since v0.2.168 the install writes the unit and hash record as 644. It creates or repairs `~/.local` and `~/.local/state` as 755 and `~/.local/state/freenet` as 700, all owned by the service user. It no longer creates node data directories as root while it installs. It also checks the service user name. It refuses a name that is empty, is `.` or `..`, starts with `-`, or contains `:`, `/`, `\`, spaces, control characters or non-ASCII characters. It still refuses `root`. If an older install left these files wrong, run `sudo freenet service install --system` again. An update run as root (the normal system-service case) also fixes the unit and hash record permissions by itself.
@@ -1483,13 +1542,15 @@ hand-run with `freenet network`) do not auto-update at all — see §14.3. And
 
 **Bogus address reports from peers (since v0.2.169).** When your node connects, peers tell it which address they see it on. Since v0.2.169, the node ignores a report that cannot be its own address and logs a WARN. A report with port 0, an unspecified address (0.0.0.0 or ::), a multicast address or the IPv4 broadcast address logs `ignoring invalid ObservedAddress (port 0, unspecified, multicast, or broadcast)`. A report that matches a peer you are already connected to or connecting to, an open transport, or a gateway in your configuration logs `ignoring ObservedAddress matching a remote peer, pending reservation, transient connection, open transport, or configured gateway`. Before v0.2.169, the node could take one of these as its own address, which confused its later connections. If such an address slips through anyway, the node now refuses that connection and logs `Refusing to add ring connection matching own_addr`. An occasional one of these lines is harmless and needs no action. If they repeat steadily and the node also has trouble keeping peers, report it with your logs. A gateway entry in your configuration whose key is this node's own key is not treated as a remote gateway, so a gateway node can still learn its own address.
 
-### 11.5 "No file descriptors available" or resource errors
+### 11.5 "No file descriptors available" or resource errors <span class="badge badge-upd">UPDATED</span>
 
 The node raises its own file-descriptor limit at startup to the kernel hard
 limit automatically. If you still see `EMFILE`/fd errors on an unusual setup,
 raise the hard limit for the service (systemd: `LimitNOFILE=`), then restart.
 
-### 11.6 Disk usage growing
+**Smaller memory use for finished results (since v0.2.181).** The node keeps recent operation results for about 60 seconds, for apps that join an operation late. This store is now capped at 2 MiB and no longer holds GET results, so a busy node no longer keeps tens of megabytes there. The INFO line "Session actor result cache is at its byte budget" is harmless. Rarely, a late-joining app gets "the operation finished but its result is too large to keep for a request that joined it late; retry to get it": retrying fixes it.
+
+### 11.6 Disk usage growing <span class="badge badge-upd">UPDATED</span>
 
 Hosted contract state is bounded by the disk budget (by default half the
 disk space available to Freenet, since v0.2.173, capped at 5 GiB on a desktop
@@ -1541,6 +1602,10 @@ Startup reclaim needs free space on the disk that holds the contract database (b
 **A node at its limit still accepts new writes (since v0.2.175).** Before v0.2.175, a node whose contract state had filled its budget could refuse every new PUT, every UPDATE that grew a contract, and new contract code, including writes from your own apps. Since v0.2.175, while the disk has at least 1 GiB free, the node accepts a write up to 64 MiB over the budget, then evicts the least valuable contracts to get back under it.
 
 **Seeing updates refused at the disk budget (since v0.2.176).** When hosted state is at its disk budget, an update that would make a contract's state larger is refused. An update that shrinks the state or keeps its size is still accepted. A refused update relayed from another peer is dropped, and the node's later repair with the full state goes through the same check, so a hosted contract can stay out of date until room is freed. Since v0.2.176 the periodic INFO line `router_snapshot` carries `hosting_refused_growth_total` (all refusals) and `hosting_refused_growth_hosted_total` (refusals for contracts your node hosts and serves to others). They appear as `Some(N)`, running totals since start. A total that keeps rising means your node holds copies it cannot keep current. Give Freenet more disk space, or raise its hosting or disk limit.
+
+**When contract code fills the disk budget (since v0.2.181).** Contract code (WASM files) and the compile cache count toward the disk budget. Before v0.2.181 the node never removed code to make room; it only evicted contract state. On a small budget, code alone could fill it, and the node then refused every new PUT, every growing UPDATE and all new code, with no way out. Now, if code leaves no room for state for 3 sweeps in a row (about 3 minutes) while writes are refused, the node evicts unsubscribed contracts, a batch at a time, until writes are accepted again. It picks only contracts whose code no subscribed contract uses, so the code file goes with them. Code with the fewest hosted copies goes first, then the least recently used. Contracts your apps or other peers subscribe to are never evicted for this. It does not happen in the startup grace period. The log shows INFO "Writes refused with contract code filling the disk budget, shed unsubscribed contracts".
+
+Before evicting, the node checks whether dropping every eligible contract would make room for the smallest refused write. If not, it drops nothing. It also pauses after three batches in a row that got no code deleted, and then retries about once a day. When it skips, it logs at INFO, each time the reason changes, "Writes refused with contract code filling the disk budget, not shedding contracts for it". The `reason` is "shedding every eligible contract would not make room" or "the code of contracts already shed is not being deleted". The line also shows `smallest_refused_write`, `least_used`, `write_gate_bytes` (bytes) and `undeleted_code` (a count). If you see it, writes stay refused until you give Freenet more space: raise `--max-hosting-disk` or `--hosting-disk-pct`, or free disk on the data-dir mount. There is nothing new to configure.
 
 **Relays host a contract before accepting a subscriber for it (since v0.2.175).** When another peer subscribed to a contract through your node, your node could record that peer as a subscriber even when it did not fully hold the contract. Such a contract did not count toward the hosting limits above, and the subscriber could be told it was subscribed and then get no updates. Since v0.2.175 your node first fetches the contract and adds it to its hosted contracts, and only then registers the subscriber. If it cannot host the contract, it answers "not found", so the other peer subscribes through a different peer. Reasons include the node being too busy to look the contract up, stored code and state that do not match or missing code, or the contract being evicted meanwhile. Every contract peers subscribe to through you now counts toward the hosting limits. There is nothing to configure.
 
@@ -1813,7 +1878,7 @@ $ freenet update --quiet    # no interactive output (for scripts)
 After a manual update, restart the service (`freenet service restart`) and run
 self-check steps 1–4.
 
-### 14.2 After a bad update
+### 14.2 After a bad update <span class="badge badge-upd">UPDATED</span>
 
 Normally you do nothing: automatic rollback (§13 step 5) handles a
 crash-looping release, and the node then simply skips that version. When a fixed
@@ -1856,7 +1921,9 @@ doesn't own. (On NixOS, see the `STATE_DIRECTORY` note in §2.7.)
 
 **Lockout files the node cannot write (fixed in v0.2.174).** The lockout keeps its state in two small files in the update state directory: `update_failures` (the failure count) and `update_lockout_retry` (when the daily retry was last used). If either file was read-only or owned by another user, which can happen for example after running `freenet update` as root, older versions could not update it. The failure count stopped going up, so the node never locked out and kept retrying a broken install. A node already locked out had every daily retry refused, so it could stay locked out for good. Since v0.2.174 the node replaces such a file instead of editing it, as long as the service account can write to the directory. A file owned by another user in a sticky directory such as /tmp still cannot be replaced. If the node still cannot write the file, the log shows a WARN: "Could not record the update failure count: the lockout cannot engage until the counter file is writable" or "Could not record the lockout retry, so this attempt is refused". To fix either, give the state directory and its files back to the service user (for example `chown -R <service-user> <state dir>`), or delete the named file. Deleting it also resets that count or retry stamp.
 
-**A crash-looping node can update itself on Windows and macOS (since v0.2.157).** A node that crashes at every start never gets far enough to check for updates. Now the Windows tray app or macOS menu-bar app runs `freenet update` itself after 3, 6, 12, 24 and 48 crashes in a row, during the wait before the next restart, stopping each attempt after 10 minutes (the tray shows "Checking for updates..."). The log shows "N consecutive failures; checking for an update before relaunching...", then "Update installed after a crash loop, restarting wrapper...", "Bundle update staged after a crash loop; exiting for updater" (macOS app bundle), "No update installed; continuing the backoff", or "Update did not finish within 600s; stopped it." followed by "Nothing installed, continuing the backoff" or "The binary had already been replaced, restarting wrapper...". It is not tried after a port conflict (exit 43), a crash during update probation (rollback handles that) or an exit 42. On a locked-out node it uses the daily retry, logging "N consecutive failures; update check skipped: <reason>" if that is spent. An attempt stopped mid-replacement puts the old binary back. After 50 crashes in a row the wrapper still gives up. Linux systemd nodes are not affected.
+**A crash-looping node can update itself on Windows and macOS (since v0.2.157).** A node that crashes at every start never gets far enough to check for updates. Now the Windows tray app or macOS menu-bar app runs `freenet update` itself after 3, 6, 12, 24 and 48 crashes in a row, during the wait before the next restart, stopping each attempt after 10 minutes (the tray shows "Checking for updates..."). The log shows "N consecutive failures; checking for an update before relaunching...", then "Update installed after a crash loop, restarting wrapper...", "Bundle update staged after a crash loop; exiting for updater" (macOS app bundle), "No update installed; continuing the backoff", or "Update did not finish within 600s; stopped it." followed by "Nothing installed, continuing the backoff" or "The binary had already been replaced, restarting wrapper...". It is not tried after exit 43 (another Freenet node holds the port), exit 47 (another program holds the port), a crash during update probation (rollback handles that) or an exit 42. On a locked-out node it uses the daily retry, logging "N consecutive failures; update check skipped: &lt;reason&gt;" if that is spent. An attempt stopped mid-replacement puts the old binary back. After 50 crashes in a row the wrapper still gives up. Linux systemd nodes are not affected.
+
+**Port-conflict loops check for updates too (since v0.2.181, Windows tray app, macOS menu-bar app and macOS command-line service).** Sometimes the node keeps failing because its port is "already in use" and reaping the orphan does not free it. Before v0.2.181 the wrapper never checked for an update here. It retried until it gave up after 50 failures, so a release that fixed the problem could not install itself. Since v0.2.181 it runs `freenet update` after 3, 6, 12, 24 and 48 failures in a row. Each failure is 3 reap attempts plus a backoff, so the checks come at about the 12th, 24th, 48th, 96th and 192nd launch. These checks never count as a crash during update probation and never cause a rollback. `--disable-auto-update` and the download limits still apply. The tray/menu-bar log shows "N consecutive failures; checking for an update before relaunching...". The macOS command-line service log shows "N consecutive port-conflict failures; checking for an update before backing off..." and, if a new version was installed, "Update installed during port-conflict loop; restarting...". Also, the macOS command-line service no longer drops back to a 10-second wait after each round of reap attempts. The wait doubles up to 5 minutes, as for other failures. There is nothing to configure.
 
 ### 14.3 Keeping an *unsupervised* node current
 
@@ -1891,7 +1958,7 @@ same page.
 
 # Part VII — Advancing: Power Use
 
-## 16. Secrets: Protecting Your Keys and Private Data
+## 16. Secrets: Protecting Your Keys and Private Data <span class="badge badge-upd">UPDATED</span>
 
 Delegates keep your private data (identity keys, chat-room keys, credentials)
 **encrypted at rest** on your node. The design in one paragraph: every secret is
@@ -1936,6 +2003,10 @@ can trigger an OS consent prompt: opt in with `provision`), `systemd`
 → install Freenet on the new machine → `secrets import` → start. The bundle is
 always encrypted (passphrase-derived key), so it is safe to carry on a USB
 stick — but treat it like the keys it contains.
+
+**Moved River rooms show up when River was already used on this peer (since v0.2.181).** Before v0.2.181, River's room list followed the "keep what is already here" rule. So if you had opened River on your peer before moving your data there, the import said it worked but the moved rooms never appeared: they were stored, just not listed. Since v0.2.181 the node combines the two room lists, with or without `--overwrite`. Every other item that already exists keeps your peer's version, unless you use `--overwrite`. When the import finishes, the page tells you which items were already on this peer and kept. It asks you to reload River (or any app) if it is open, and to keep your access key until you have checked everything arrived. If you imported before v0.2.181 and rooms are missing, run the import again on v0.2.181 or later.
+
+**Importing into a node that already has data (since v0.2.181 for Delta).** An import never replaces data already on your node, with the dashboard's **Import your data** card or with `freenet secrets import` without `--overwrite`. A secret that already exists is kept and reported as skipped. Some apps keep a list of what they hold: River a list of your rooms, Delta a list of your sites. Those lists are always combined, even with `--overwrite`. Before v0.2.181 this was done only for River, so sites moved into a node that had already used Delta were stored but did not appear. Now they appear next to your existing sites. If you imported with an older version and sites are missing, upgrade and import the same bundle again. There is nothing to configure.
 
 **Make backups a habit, not just a migration step.** Your delegate keys are the
 one thing on your node that cannot be re-fetched from the network — if the disk
@@ -2366,7 +2437,7 @@ service but keep the binary (e.g. switching to hand-run mode), use
 | `freenet uninstall [--purge | --keep-data] [--system]` | Remove Freenet. |
 | `fdev …` | Developer tool (§18). |
 
-## Appendix B — Default Ports and File Locations
+## Appendix B — Default Ports and File Locations <span class="badge badge-upd">UPDATED</span>
 
 **Ports**
 
@@ -2381,17 +2452,17 @@ service but keep the binary (e.g. switching to hand-run mode), use
 |---|---|---|
 | Linux | `~/.config/freenet/` | `~/.local/share/freenet/` |
 | macOS | `~/Library/Application Support/The-Freenet-Project-Inc.Freenet/` | same tree |
-| Windows | `%APPDATA%\The Freenet Project Inc\Freenet\config\` | `%APPDATA%\The Freenet Project Inc\Freenet\data\` |
+| Windows | `%LOCALAPPDATA%\The Freenet Project Inc\Freenet\config\` (the node has always read it there; since v0.2.181 the `freenet service` commands use it too) | `%LOCALAPPDATA%\The Freenet Project Inc\Freenet\data\` (both config and data are under Local AppData) |
 
 Binary (installer default): `~/.local/bin/freenet` on Linux/macOS. The macOS
 app symlinks the CLI tools into `/usr/local/bin`. Docker keeps everything on
 the `/data` volume (binary at `/data/bin/freenet`).
 
-## Appendix C — Exit Codes
+## Appendix C — Exit Codes <span class="badge badge-upd">UPDATED</span>
 
 | Code | Meaning | Action |
 |---|---|---|
-| 0 | Clean shutdown | none |
+| 0 | Clean shutdown | none; since v0.2.181 the macOS service and the tray apps restart a node that exits 0 without being asked to stop (§11.1) |
 | 42 | Update requested, network listener stopped, or gateway restarting to restore QUIC (since v0.2.160) | supervisor runs `freenet update` and restarts; normal during upgrades and gateway QUIC restores, otherwise §11.1 |
 | 45 | Fatal start-up failure within 60 s (systemd, Docker, macOS launchd since v0.2.168) | supervisor runs `freenet update`; restarts at once if the binary changed, else with backoff (§11.1) |
 | 43 | Another Freenet node holds the dashboard port (start-up check) | wrapper auto-resolves orphans; else §11.2 |
@@ -2421,6 +2492,7 @@ the *current* revision are additionally badged inline throughout the text.
 
 | Manual rev | Date | Freenet version | What changed |
 |---|---|---|---|
+| **1.41** | 2026-12-24 | 0.2.181 | Dashboard labels corrected and apps named; Windows `service disable` and telemetry choice work; `service disable --system` sticks; port-conflict loops check for updates; delegate-created contracts published; moved River rooms and Delta sites show up; no macOS password prompt on update |
 | **1.40** | 2026-12-22 | 0.2.180 | runit service support for non-systemd Linux; browser-extension grants with consent; orphan reaper replaces `pkill -f`; exit 47 gets one update check under runit and the install.sh loop; Windows PATH no longer wiped |
 | **1.39** | 2026-12-21 | 0.2.179 | New exit code 47 for a non-Freenet program on the port; sudo uninstall purges the service user's data; more user-name redaction in reports; base58 gateway keys; install.sh explains a missing systemd; compiler memory freed after each compile; small updates pass a large one |
 | **1.38** | 2026-12-16 | 0.2.178 | Telemetry becomes opt-in over HTTPS (off after upgrade for most nodes); per-app location consent; install.sh verifies signatures with ssh-keygen; apps can unsubscribe; version-mismatch advice no longer says `cargo install` |
@@ -2463,8 +2535,31 @@ the *current* revision are additionally badged inline throughout the text.
 | **1.1** | 2026-09-05 | 0.2.133 | First living revision: Docker install, macOS app, version-floor warning, bounded logs, memory-aware budgets, dashboard growth, `fdev verify-merge`, backup guidance. Full delta ledger below. |
 | **1.0** | 2026-08-25 | 0.2.123 | Initial full manual: concepts, install, operations, ten-step self-check, troubleshooting, auto-update & rollback, secrets, tuning, developer intro, appendices. |
 
-**Revision 1.40 delta ledger** (every badge in *this* edition traces to a row
+**Revision 1.41 delta ledger** (every badge in *this* edition traces to a row
 here; "driver" names the upstream release or marks the change as editorial):
+
+| Section | Badge | Change | Driver |
+|---|---|---|---|
+| §2.3 Desktop apps | UPDATED | No admin password prompt after a macOS update relaunch | v0.2.181 |
+| §3 Dashboard | UPDATED | Labels corrected ("Failed connection attempts", period headings); known apps named; one cause when disconnected; "Node not responding" | v0.2.181 |
+| §4 Using applications | UPDATED | Delegate-created contracts published; many-subscription apps keep updates; downloads work in Firefox and Safari; idle clients closed after 300 s | v0.2.181 |
+| §4.1 App permissions | UPDATED | Firefox extension approvals; tighter custom-domain limits | v0.2.181 |
+| §4.2 freenet: links | UPDATED | Links use the address from your config; offline node says "not connected" after about 15 s | v0.2.181 |
+| §5 Service | UPDATED | `service disable` works on Windows (Local AppData); `service disable --system` keeps a system node off | v0.2.181 |
+| §6.2 Options | UPDATED | Minimum connections is 25, as `--help` now says | v0.2.181 |
+| §8 Signals | UPDATED | macOS and Windows wrappers restart an exit 0 nobody asked for | v0.2.181 |
+| §10 Diagnostic reports | UPDATED | Reports say why logs are missing | v0.2.181 |
+| §11.1 Node won't start | UPDATED | A node that exits on its own is restarted on macOS and Windows | v0.2.181 |
+| §11.2 Port in use | UPDATED | Same-version orphans reaped on exit 43; your own LaunchAgent spared; 45 s grace | v0.2.181 |
+| §11.5 Resource errors | UPDATED | Cached results limited by bytes | v0.2.181 |
+| §11.6 Disk usage growing | UPDATED | Contract code freed when it fills the disk budget; no pointless shedding | v0.2.181 |
+| §14.2 After a bad update | UPDATED | Port-conflict loops check for updates too | v0.2.181 |
+| §16 Secrets | UPDATED | Moved River rooms and Delta sites show up in a node that already had data | v0.2.181 |
+| Appendix B File locations | UPDATED | Windows config and data directories are under %LOCALAPPDATA% | v0.2.181 |
+| Appendix C Exit codes | UPDATED | Exit 0 restarted by wrappers when not requested | v0.2.181 |
+
+**Revision 1.40 delta ledger** (historical — these badges are no longer shown
+inline; kept so each edition's changes stay on the record):
 
 | Section | Badge | Change | Driver |
 |---|---|---|---|
@@ -2949,8 +3044,8 @@ inline; kept so each edition's changes stay on the record):
 <div class="growth-row"><span class="growth-label">rev 1.1</span><span class="growth-bar" style="width:56%">18 sections (+1 subsection) + 5 appendices · 10 updated</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.2</span><span class="growth-bar" style="width:57%">19 sections (+4 subsections) + 5 appendices · 7 updated</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.3</span><span class="growth-bar" style="width:58%">19 sections + 5 appendices · 8 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.4</span><span class="growth-bar" style="width:60%">19 sections (+1 subsection) + 5 appendices · 7 updated, 1 new</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.5</span><span class="growth-bar" style="width:61%">19 sections (+2 subsections) + 5 appendices · 3 updated, 1 new</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.4</span><span class="growth-bar" style="width:59%">19 sections (+1 subsection) + 5 appendices · 7 updated, 1 new</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.5</span><span class="growth-bar" style="width:60%">19 sections (+2 subsections) + 5 appendices · 3 updated, 1 new</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.6</span><span class="growth-bar" style="width:62%">19 sections (+3 subsections) + 5 appendices · 3 updated, 1 new</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.7</span><span class="growth-bar" style="width:63%">19 sections (+3 subsections) + 5 appendices · 3 updated</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.8</span><span class="growth-bar" style="width:64%">19 sections (+4 subsections) + 5 appendices · 3 updated, 1 new</span></div>
@@ -2958,34 +3053,35 @@ inline; kept so each edition's changes stay on the record):
 <div class="growth-row"><span class="growth-label">rev 1.10</span><span class="growth-bar" style="width:66%">19 sections (+4 subsections) + 5 appendices · 2 updated</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.11</span><span class="growth-bar" style="width:67%">19 sections (+4 subsections) + 5 appendices · 3 updated</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.12</span><span class="growth-bar" style="width:68%">19 sections (+4 subsections) + 5 appendices · 2 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.13</span><span class="growth-bar" style="width:70%">19 sections (+4 subsections) + 5 appendices · 4 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.14</span><span class="growth-bar" style="width:71%">19 sections (+5 subsections) + 5 appendices · 4 updated, 1 new</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.15</span><span class="growth-bar" style="width:72%">19 sections (+5 subsections) + 5 appendices · 2 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.13</span><span class="growth-bar" style="width:69%">19 sections (+4 subsections) + 5 appendices · 4 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.14</span><span class="growth-bar" style="width:70%">19 sections (+5 subsections) + 5 appendices · 4 updated, 1 new</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.15</span><span class="growth-bar" style="width:71%">19 sections (+5 subsections) + 5 appendices · 2 updated</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.16</span><span class="growth-bar" style="width:73%">19 sections (+5 subsections) + 5 appendices · 2 updated</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.17</span><span class="growth-bar" style="width:74%">19 sections (+5 subsections) + 5 appendices · 5 updated</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.18</span><span class="growth-bar" style="width:75%">19 sections (+5 subsections) + 5 appendices · 3 updated</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.19</span><span class="growth-bar" style="width:76%">19 sections (+5 subsections) + 5 appendices · 4 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.20</span><span class="growth-bar" style="width:78%">19 sections (+6 subsections) + 5 appendices · 4 updated, 1 new</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.21</span><span class="growth-bar" style="width:79%">19 sections (+6 subsections) + 5 appendices · 2 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.22</span><span class="growth-bar" style="width:80%">19 sections (+6 subsections) + 5 appendices · 3 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.23</span><span class="growth-bar" style="width:81%">19 sections (+6 subsections) + 5 appendices · 4 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.24</span><span class="growth-bar" style="width:82%">19 sections (+6 subsections) + 5 appendices · 3 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.25</span><span class="growth-bar" style="width:83%">19 sections (+6 subsections) + 5 appendices · 2 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.20</span><span class="growth-bar" style="width:77%">19 sections (+6 subsections) + 5 appendices · 4 updated, 1 new</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.21</span><span class="growth-bar" style="width:78%">19 sections (+6 subsections) + 5 appendices · 2 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.22</span><span class="growth-bar" style="width:79%">19 sections (+6 subsections) + 5 appendices · 3 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.23</span><span class="growth-bar" style="width:80%">19 sections (+6 subsections) + 5 appendices · 4 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.24</span><span class="growth-bar" style="width:81%">19 sections (+6 subsections) + 5 appendices · 3 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.25</span><span class="growth-bar" style="width:82%">19 sections (+6 subsections) + 5 appendices · 2 updated</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.26</span><span class="growth-bar" style="width:84%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.27</span><span class="growth-bar" style="width:85%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
 <div class="growth-row"><span class="growth-label">rev 1.28</span><span class="growth-bar" style="width:86%">19 sections (+6 subsections) + 5 appendices · 8 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.29</span><span class="growth-bar" style="width:88%">19 sections (+6 subsections) + 5 appendices · 10 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.30</span><span class="growth-bar" style="width:89%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.31</span><span class="growth-bar" style="width:90%">19 sections (+6 subsections) + 5 appendices · 7 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.32</span><span class="growth-bar" style="width:91%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.33</span><span class="growth-bar" style="width:92%">19 sections (+6 subsections) + 5 appendices · 14 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.34</span><span class="growth-bar" style="width:93%">19 sections (+6 subsections) + 5 appendices · 9 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.35</span><span class="growth-bar" style="width:94%">19 sections (+6 subsections) + 5 appendices · 13 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.36</span><span class="growth-bar" style="width:96%">19 sections (+6 subsections) + 5 appendices · 17 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.37</span><span class="growth-bar" style="width:97%">19 sections (+6 subsections) + 5 appendices · 14 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.38</span><span class="growth-bar" style="width:98%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.39</span><span class="growth-bar" style="width:99%">19 sections (+6 subsections) + 5 appendices · 12 updated</span></div>
-<div class="growth-row"><span class="growth-label">rev 1.40</span><span class="growth-bar" style="width:100%">19 sections (+6 subsections) + 5 appendices · 6 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.29</span><span class="growth-bar" style="width:87%">19 sections (+6 subsections) + 5 appendices · 10 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.30</span><span class="growth-bar" style="width:88%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.31</span><span class="growth-bar" style="width:89%">19 sections (+6 subsections) + 5 appendices · 7 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.32</span><span class="growth-bar" style="width:90%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.33</span><span class="growth-bar" style="width:91%">19 sections (+6 subsections) + 5 appendices · 14 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.34</span><span class="growth-bar" style="width:92%">19 sections (+6 subsections) + 5 appendices · 9 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.35</span><span class="growth-bar" style="width:93%">19 sections (+6 subsections) + 5 appendices · 13 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.36</span><span class="growth-bar" style="width:95%">19 sections (+6 subsections) + 5 appendices · 17 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.37</span><span class="growth-bar" style="width:96%">19 sections (+6 subsections) + 5 appendices · 14 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.38</span><span class="growth-bar" style="width:97%">19 sections (+6 subsections) + 5 appendices · 5 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.39</span><span class="growth-bar" style="width:98%">19 sections (+6 subsections) + 5 appendices · 12 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.40</span><span class="growth-bar" style="width:99%">19 sections (+6 subsections) + 5 appendices · 6 updated</span></div>
+<div class="growth-row"><span class="growth-label">rev 1.41</span><span class="growth-bar" style="width:100%">19 sections (+6 subsections) + 5 appendices · 17 updated</span></div>
 </div>
 
 *Reading the chart:* each future revision adds a row; the bar length is
@@ -2995,7 +3091,7 @@ listed in their rows to see exactly what to re-read.
 
 ---
 
-<p class="footer-note">Freenet User Manual rev 1.40 · covers Freenet v0.2.180 ·
+<p class="footer-note">Freenet User Manual rev 1.41 · covers Freenet v0.2.181 ·
 maintained in <code>docs/user-manual/</code> of
 <a href="https://github.com/freenet/freenet-core">freenet-core</a> ·
 online manual: <a href="https://freenet.org/resources/manual/">freenet.org/resources/manual</a></p>
